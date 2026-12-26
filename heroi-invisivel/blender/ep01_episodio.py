@@ -127,7 +127,7 @@ class Ator:
         rig.animation_data_clear()
         self.lib, self.ult = {}, {}
         self.ossos = [b.name for b in self.pb if b.name not in ("raiz", "rosto") and not b.name.startswith(
-            ("mao_ik", "cotovelo", "joelho", "cinto"))]
+            ("mao_ik", "cotovelo", "cinto"))]
         bancada.collection.objects.link(rig)
         self.vl = bancada.view_layers[0]
         for k in self.r.keys():
@@ -198,6 +198,23 @@ class Ator:
         if mao:
             self.aponta("mao" + l, e(mao[0]), e(mao[1]))
 
+    def gira_mundo(self, nome, eixo, a):
+        """Gira um osso em torno de um eixo do corpo do ator, sem tirar a junta do lugar."""
+        self.vl.update()
+        o = self.pb[nome]
+        m = Matrix.Rotation(a, 4, Vector(eixo)) @ o.matrix.to_3x3().to_4x4()
+        m.translation = o.matrix.translation
+        o.matrix = m
+        self.vl.update()
+
+    def poe(self, nome, lugar, giro=None):
+        """Leva um osso solto (pe, joelho) a um ponto; giro parte da orientacao de repouso."""
+        o = self.pb[nome]
+        m = ((giro or Matrix.Identity(3)) @ o.bone.matrix_local.to_3x3()).to_4x4()
+        m.translation = lugar
+        o.matrix = m
+        self.vl.update()
+
     def pose(self, nome, f):
         self.limpa()
         f(self)
@@ -218,7 +235,7 @@ class Ator:
             b = self.pb[n]
             b.rotation_quaternion, b.location = q, l
             b.keyframe_insert("rotation_quaternion", frame=quadro)
-            if n in ("quadril", "pe_ik.L", "pe_ik.R"):
+            if n in ("quadril", "pe_ik.L", "pe_ik.R", "joelho.L", "joelho.R"):
                 b.keyframe_insert("location", frame=quadro)
 
     def plano(self, quadros, passos, lugar, olha):
@@ -361,15 +378,56 @@ def jab(a):
     a.dedos(".L"), a.dedos(".R")
 
 
-def chute(a):
-    a.quadril(.25, -.01, .05)
-    a.pe(".L", 0, -.02, 0, rz=.3)
-    a.pe(".R", .06, -.80, .92, rx=-1.05)
-    a.coluna(-.16, .05)
-    a.cabeca(.10, -.20)
-    a.braco(".L", **GUARDA_E)
-    a.braco(".R", (.45, .20, -.86), (.05, -.45, .60))
-    a.dedos(".L"), a.dedos(".R")
+def lateral(estica, tomba, giro, braco, abaixa=.07, alto=.10):
+    """Chute lateral com a perna direita. estica 0 = joelho recolhido, 1 = perna estendida;
+    tomba = quanto o corpo cai para o lado oposto; giro = rotacao do quadril (o pe de apoio gira junto)."""
+    def f(a):
+        d = Vector((-math.cos(giro), -math.sin(giro), 0))              # direcao do golpe
+        fr = Vector((math.sin(giro), -math.cos(giro), 0))              # para onde o peito aponta
+        z = Vector((0, 0, 1))
+        # apoio: pe plantado no lugar da guarda, so gira sobre a sola; quadril por cima dele
+        pl = a.pb["pe_ik.L"].bone.matrix_local.translation + Vector((.03, -.17, 0))
+        a.poe("pe_ik.L", pl, Matrix.Rotation(giro * 1.15, 3, "Z"))
+        q = a.pb["quadril"]
+        a.poe("quadril", q.bone.matrix_local.translation, Matrix.Rotation(tomba * .55, 3, fr) @ Matrix.Rotation(giro, 3, "Z"))
+        hl = a.pb["coxa.L"].matrix.translation.copy()
+        m = q.matrix.copy()
+        m.translation += Vector((pl.x - hl.x, pl.y - hl.y, 0)) - d * .015 - z * (hl.z - a.pb["coxa.L"].bone.matrix_local.translation.z + abaixa)
+        q.matrix = m
+        a.vl.update()
+        a.poe("joelho.L", pl + Matrix.Rotation(giro * 1.05, 3, "Z") @ Vector((0, -1.0, .5)))
+        # perna do golpe
+        h = a.pb["coxa.R"].matrix.translation.copy()
+        cx, cn = a.pb["coxa.R"].bone.length, a.pb["canela.R"].bone.length
+        reto = h + (d + z * alto).normalized() * (cx + cn) * .985
+        dobr = h + d * .20 + fr * .20 + z * -.13
+        pe = dobr.lerp(reto, estica)
+        dp = (d + z * alto * estica).normalized()
+        yy = -(fr - dp * fr.dot(dp)).normalized()
+        zz = -dp
+        sola = Matrix((yy.cross(zz), yy, zz)).transposed()
+        a.poe("pe_ik.R", pe, sola)
+        a.poe("joelho.R", h + d * .35 + fr * 1.1 + z * (.55 - .25 * estica))
+        # tronco cai para o lado oposto e torce um pouco a favor do golpe
+        for n, k in (("coluna1", .16), ("coluna2", .16), ("peito", .13)):
+            a.gira_mundo(n, fr, tomba * k)
+            a.gira_mundo(n, z, -.07 * estica)
+        # cabeca se mantem mais em pe e encara o alvo
+        for n, k in (("pescoco", .35), ("cabeca", .55)):
+            a.gira_mundo(n, fr, -tomba * k)
+            a.gira_mundo(n, z, -.95 * k)
+        # braco direito acompanha a perna; esquerdo protege o peito
+        ac = (d * .55 + fr * .45 - z * .65).lerp(d + z * .16 + fr * .10, braco)
+        an = (d * .35 + fr * .55 + z * .75).lerp(d + z * .22 + fr * .16, braco)
+        a.gira("ombro.R", -.12 * braco, "Z")
+        a.aponta("braco.R", ac, z)
+        a.aponta("antebraco.R", an, z)
+        a.aponta("mao.R", an, z)
+        a.aponta("braco.L", -d * .42 + fr * .30 - z * .80, fr)
+        a.aponta("antebraco.L", d * .62 + fr * .62 + z * .50, z)
+        a.aponta("mao.L", d * .62 + fr * .60 + z * .52, z)
+        a.dedos(".L"), a.dedos(".R")
+    return f
 
 
 def imponente(a):
@@ -491,7 +549,8 @@ for a in (gab, ravi, alA, alB):
     a.pose("guarda", guarda)
     a.pose("direto", direto)
     a.pose("jab", jab)
-for n, f in dict(chute=chute, imponente=imponente, chama=chama, cochicho=cochicho, olha_e=procura(.75),
+for n, f in dict(recolhe=lateral(0, .30, .62, .15), chute=lateral(1, .72, .80, 1, .125, .20), chute2=lateral(.97, .66, .80, .93, .135, .17),
+                 volta=lateral(.05, .28, .55, .25), imponente=imponente, chama=chama, cochicho=cochicho, olha_e=procura(.75),
                  olha_d=procura(-.85), olha_f=procura(0)).items():
     gab.pose(n, f)
 gab.pose("guarda_fina", lambda a: guarda(a, .035, .10))
@@ -677,8 +736,8 @@ a, b = P["S02"]
 q1, q2, q3 = Q(12.70), Q(13.98), Q(15.10)
 gab.plano((a, b), [(a, "imponente"), (q1 - 14, "imponente"), (q1 - 4, "guarda"), (q1 + 3, "guarda"), (q1 + 9, "direto"),
                    (q1 + 14, "direto"), (q2 - 6, "guarda"), (q2 - 1, "jab"), (q2 + 3, "guarda"), (q2 + 7, "direto"),
-                   (q2 + 11, "guarda"), (q2 + 15, "jab"), (q2 + 20, "guarda"), (q3 - 1, "guarda"), (q3 + 9, "chute"),
-                   (q3 + 14, "chute"), (b - 2, "guarda_fina")], C, FRENTE)
+                   (q2 + 11, "guarda"), (q2 + 15, "jab"), (q2 + 20, "guarda"), (q3 - 5, "guarda"), (q3 + 2, "recolhe"),
+                   (q3 + 7, "chute"), (q3 + 15, "chute2"), (q3 + 20, "volta"), (q3 + 27, "guarda"), (b, "guarda_fina")], C, FRENTE)
 gab.emocao((a, q1), arrogancia=.45)
 gab.emocao((q1 + 2, b), determinacao=1)
 # plano 3: "Proximo!"
@@ -841,8 +900,10 @@ camera("S01", pos, [(1, (0, 0, -3)), (70, (0, 4, 1)), (118, (0, 17, 9)), (145, (
 CAB_G, CAB_R = 1.70, 1.585
 # 2: orbita baixa em volta do Gabriel lutando
 a, b = P["S02"]
-camera("S02", orbita("S02", C, [(a, 5.2, -72, .75), (a + 60, 3.6, -30, .9), (a + 95, 3.3, 8, 1.15), (b, 3.5, 62, 1.45)]),
-       [(a, C + Vector((0, 0, 1.15))), (b, C + Vector((0, -.12, 1.08)))], [(a, 30), (b, 34)], 4)
+camera("S02", orbita("S02", C, [(a, 5.2, -72, .75), (a + 60, 3.6, -30, .9), (a + 95, 3.4, 8, 1.10), (a + 126, 3.75, 42, 1.18), (b, 3.7, 58, 1.40)]),
+       [(a, C + Vector((0, 0, 1.15))), (a + 95, C + Vector((-.05, -.10, 1.05))), (a + 126, C + Vector((-.28, -.36, 1.02))),
+        (a + 134, C + Vector((-.28, -.36, 1.02))), (b, C + Vector((0, -.12, 1.08)))], [(a, 30), (b, 34)], 4,
+       [(a, C + Vector((0, 0, 1.15))), (b, C + Vector((0, 0, 1.15)))])
 # 3: close em "Proximo!"
 a, b = P["S03"]
 camera("S03", orbita("S03", C, [(a, 1.75, -24, 1.60), (b, 1.35, -15, 1.64)]),
