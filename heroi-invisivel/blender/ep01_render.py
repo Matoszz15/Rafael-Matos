@@ -64,7 +64,8 @@ if a.video:
     if bpy.app.version < (5, 0, 0) or im.frame_final_duration != fim:
         im.frame_final_duration = fim
     if som:
-        st.new_sound("Audio", som[0], 1, 1)
+        so = st.new_sound("Audio", som[0], 1, 1)
+        so.volume = 2 ** .5 if so.sound.channels == "MONO" else 1   # mono em estereo perde 3 dB; devolve o volume original
     r = v.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = 1080 * pct // 100, 1920 * pct // 100, 100
     r.fps, v.frame_start, v.frame_end = c.render.fps, 1, fim
@@ -85,6 +86,8 @@ if a.video:
         t.anchor_x, t.anchor_y = "CENTER", "CENTER"
         t.use_outline, t.outline_color, t.outline_width = True, (.02, .02, .03, 1), .10
         t.use_shadow, t.shadow_color, t.shadow_offset, t.shadow_blur = True, (0, 0, 0, .7), .05, .06
+        if 5 < t0_ < 10.3:                               # sobre o painel de nomes: faixa escura atras do texto
+            t.use_box, t.box_color, t.box_margin, t.box_roundness = True, (.01, .01, .015, .88), .018, .35
     v.view_settings.view_transform = "Standard"          # os quadros ja tem a cor final
     r.use_sequencer = True
     if hasattr(r.image_settings, "media_type"):
