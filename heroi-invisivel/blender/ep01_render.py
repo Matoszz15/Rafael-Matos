@@ -2,7 +2,7 @@
 Render do episodio 1 em partes: cada execucao faz quadros por alguns minutos e para; a proxima continua.
   blender -b episodio01/EP01_heroi_invisivel.blend --python blender/ep01_render.py -- --modo previa
   --modo previa  540x960, 16 amostras        --modo final  1080x1920, 48 amostras
-  --minutos 9    tempo por execucao          --quadros 1,50,200  so estes quadros (teste)
+  --minutos 9    tempo por execucao          --quadros 1,50,90-120  refaz so estes quadros
   --video        junta os quadros prontos com o som (arquivo de audio do ep 01 na pasta audio) e grava o MP4
 """
 import argparse
@@ -64,7 +64,9 @@ r = c.render
 r.resolution_percentage, r.use_overwrite, r.use_persistent_data = pct, True, True
 c.eevee.taa_render_samples = amostras
 marcas = sorted(c.timeline_markers, key=lambda m: m.frame)
-quais = [int(x) for x in a.quadros.split(",")] if a.quadros else range(1, fim + 1)
+quais = range(1, fim + 1)
+if a.quadros:                                            # "1,50,200" ou intervalos "1-130"
+    quais = [q for x in a.quadros.split(",") for q in range(int(x.split("-")[0]), int(x.split("-")[-1]) + 1)]
 feitos = 0
 for q in quais:
     if not a.quadros and os.path.exists(arq(q)):

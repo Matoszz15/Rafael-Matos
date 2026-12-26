@@ -46,6 +46,11 @@ cena, add, chaves, curvas, Malha, M, COL = (E[k] for k in ("cena", "add", "chave
 for o in list(COL["CAMERA"].objects):
     bpy.data.objects.remove(o, do_unlink=True)
 cena.timeline_markers.clear()
+for n in ("Ouro_uni", "Prata_uni", "Cinza_uni"):         # uniforme branco para todos, como na plateia de perto
+    p = next(x for x in M[n].node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+    for k in list(p.links):
+        M[n].node_tree.links.remove(k)
+    p.default_value = (.72, .71, .69, 1)
 for n in ("PLATEIA", "GARAGEM", "LUZ_ATOR"):
     COL[n] = bpy.data.collections.new(f"EP01_{n}")
     cena.collection.children.link(COL[n])
@@ -666,6 +671,7 @@ visivel(pl, P["S02"][0], P["S09C"][1])
 
 # ================================================================== ATUACAO
 FRENTE = C + Vector((0, -5, 0))
+gab.plano(P["S01"], [(1, "relax")], (0, 400, 0), (0, 390, 0))  # abertura: a arena e dos dois lutadores ao longe
 # plano 2: o mais forte / o mais rapido / o que nunca errava
 a, b = P["S02"]
 q1, q2, q3 = Q(12.70), Q(13.98), Q(15.10)
