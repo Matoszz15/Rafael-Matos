@@ -1,9 +1,9 @@
 """
-O HEROI INVISIVEL - Personagem RAVIO (modelo 3D em A-Pose), Blender 4.x / 5.x
+O HEROI INVISIVEL - Personagem RAVI (modelo 3D em A-Pose), Blender 4.x / 5.x
 
 COMO USAR: Blender > aba Scripting > Open > este arquivo > Run Script.
 Espere terminar (a janela parece travada enquanto calcula).
-O script cria a cena RAVIO e nao apaga nada do arquivo aberto.
+O script cria a cena RAVI e nao apaga nada do arquivo aberto.
 
 Cameras: mude o quadro da timeline -> 1 frente, 2 lateral, 3 tres quartos,
 4 costas, 5 rosto. Numpad 0 olha pela camera; F12 renderiza.
@@ -14,14 +14,16 @@ import random
 
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 # ------------------------------------------------------------------ ajustes
-CENA = "RAVIO"
+CENA = "RAVI"
 QUALIDADE = 1.0        # 1 = final; 1.6 = rascunho mais rapido e leve
+TESTE = True           # inclui o teste de movimento (quadros 10 a 150)
 SALVAR_BLEND = True    # salva uma copia em ARQUIVO
-ARQUIVO = os.path.join(os.path.expanduser("~"), "Ravio_personagem.blend")
+ARQUIVO = os.path.join(os.path.expanduser("~"), "Ravi_personagem.blend")
 
 COR = {
     "pele": (.60, .325, .20), "cabelo": (.012, .013, .019),
@@ -50,14 +52,14 @@ cena = bpy.data.scenes.new(CENA)
 if bpy.context.window:
     bpy.context.window.scene = cena
 COL = {}
-raiz = bpy.data.collections.new("RAVIO_Personagem")
+raiz = bpy.data.collections.new("RAVI_Personagem")
 cena.collection.children.link(raiz)
 for n in ("Corpo", "Rosto", "Cabelo", "Uniforme", "Calcados"):
-    COL[n] = bpy.data.collections.new(f"RAVIO_{n}")
+    COL[n] = bpy.data.collections.new(f"RAVI_{n}")
     raiz.children.link(COL[n])
-COL["Estudio"] = bpy.data.collections.new("RAVIO_Estudio")
+COL["Estudio"] = bpy.data.collections.new("RAVI_Estudio")
 cena.collection.children.link(COL["Estudio"])
-RAIZ = bpy.data.objects.new("RAVIO", None)
+RAIZ = bpy.data.objects.new("RAVI", None)
 RAIZ.empty_display_size = .3
 raiz.objects.link(RAIZ)
 
@@ -116,7 +118,7 @@ MAT = {}
 
 
 def material(nome, cor, rug=.5, metal=0, **extra):
-    m = bpy.data.materials.new(f"Ravio_{nome}")
+    m = bpy.data.materials.new(f"Ravi_{nome}")
     m.use_nodes = True
     p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     p.inputs["Base Color"].default_value = (*cor, 1)
@@ -521,12 +523,6 @@ def cabeca():
     pal = np.exp(-((ax - 3.35) / 2.1) ** 4) * gauss(z, 9.9, .7) * .22 * frente
     cor = cor * (1 - pal[:, None]) + pal[:, None] * np.array((.42, .19, .13))
     objeto("Cabeca", mundo(*V.T), F, ["rosto"], "Rosto", cor=cor)
-    # interior da boca
-    n = 24
-    uu, vv = np.meshgrid(np.linspace(-1.1, 1.1, n), np.linspace(-.5, .5, 8))
-    B = np.c_[uu.ravel() * BOCA["w"], np.zeros(uu.size), BOCA["cz"] + vv.ravel() + .16 * uu.ravel() ** 2]
-    B[:, 1] = [pele(a, c, -.34) for a, _, c in B]
-    objeto("Boca_Interior", mundo(*B.T), grade(n, 8), ["boca"], "Rosto")
 
 
 def fita_rosto(x, z, larg, frente, mat, nome, avanco=0.0, esp=.0005):
@@ -739,6 +735,9 @@ def pescoco():
     objeto("Pescoco", V, grade(48, 24, True), ["pele"], "Corpo")
 
 
+DEDOS = []                                               # juntas dos dedos, usadas no esqueleto
+
+
 def maos():
     D = (PULSO - COTOV) / np.linalg.norm(PULSO - COTOV)
     W = np.array((0, -1, 0)) + D * D[1]
@@ -770,6 +769,8 @@ def maos():
         p = q
     dedos.append(seg)
     unhas.append((p, dr, .0066))
+
+    DEDOS[:] = dedos
 
     def f(P):
         Q = P - O
@@ -1195,7 +1196,7 @@ def estudio():
         o.location = loc
         c.objects.link(o)
         mira(o, alvo)
-    w = bpy.data.worlds.new("Ravio_Estudio")
+    w = bpy.data.worlds.new("Ravi_Estudio")
     w.use_nodes = True
     b = next(k for k in w.node_tree.nodes if k.type == "BACKGROUND")
     b.inputs[0].default_value, b.inputs[1].default_value = (.35, .42, .55, 1), .32
@@ -1229,7 +1230,7 @@ def estudio():
         cena.eevee.use_shadows = True
     if hasattr(cena.eevee, "use_raytracing"):
         cena.eevee.use_raytracing = True
-    r.filepath = "//ravio_"
+    r.filepath = "//ravi_"
     cena.view_settings.view_transform = "AgX"
     for look in ("AgX - Medium High Contrast", "Medium High Contrast"):
         try:
@@ -1238,6 +1239,618 @@ def estudio():
         except TypeError:
             pass
 
+
+# ================================================================== ROSTO: formas para expressao e fala
+def cm(o):
+    v = np.zeros(len(o.data.vertices) * 3)
+    o.data.vertices.foreach_get("co", v)
+    v = v.reshape(-1, 3)
+    return np.c_[v[:, 0] / ESC, (RECUO - v[:, 1]) / ESC, (v[:, 2] - QUEIXO) / ESC]
+
+
+def d_palpebra(P, lado, fecha, sobe=0.0, base=0.0):
+    """Desce a palpebra de cima (fecha 0..1), arregala (sobe) e ergue a de baixo."""
+    x, z = P[:, 0] * lado, P[:, 2]
+    u = (x - OLHO["cx"]) / OLHO["w"]
+    zu, zl = olho_curva(u)[1], olho_curva(u, False)[1]
+    zl = np.minimum(zl, zu)
+    dentro = (1 - suave(np.abs(u), 1.0, 1.3)) * (x > .3)
+    alvo = zl + .01 * (zu - zl)
+    de_cima = np.abs(z - zu) < np.abs(z - zl)
+    de_cima |= z > zu
+    h = np.where(de_cima, np.maximum(z - zu, 0), np.maximum(zl - z, 0))
+    cai = 1 - suave(h, .45, 2.3)
+    dz = np.where(de_cima, (-(zu - alvo) * fecha + sobe * np.sqrt(np.clip(1 - u * u, 0, 1))) * cai,
+                  base * np.sqrt(np.clip(1 - u * u, 0, 1)) * (1 - suave(h, .1, 1.2)))
+    return np.c_[np.zeros(len(P)), .10 * fecha * de_cima * cai * np.clip(1 - u * u, 0, 1) * dentro, dz * dentro]
+
+
+def d_sobrancelha(P, dentro=0.0, fora=0.0, junta=0.0):
+    ax, z = np.abs(P[:, 0]), P[:, 2]
+    t = np.clip((ax - 1.4) / 4.0, 0, 1)
+    m = gauss(z, 11.9, 1.5) * suave(ax, .2, 1.4) * (1 - suave(ax, 5.6, 7)) * (P[:, 1] > 2)
+    return np.c_[-np.sign(P[:, 0]) * junta * (1 - t) * m, np.zeros(len(P)),
+                 (dentro * (1 - t) + fora * t) * m]
+
+
+def d_boca(P, cima=0.0, baixo=0.0, larg=1.0, bico=0.0, canto=0.0, puxa=0.0, morde=0.0):
+    """Abre os labios, move a mandibula, muda a largura e os cantos."""
+    x, f, z = P.T
+    U = x / BOCA["w"]
+    zc = BOCA["cz"] + .16 * np.clip(U, -1.6, 1.6) ** 2
+    acima = z >= zc
+    h = np.abs(z - zc)
+    arco = np.clip(1 - U * U, 0, 1) ** .55
+    frente = suave(f, 1.5, 5.5)
+    dz = np.where(acima, cima * arco * (1 - suave(h, .30, 1.5)),
+                  -baixo * arco * (1 - suave(h, .45, 2.0))
+                  - .55 * baixo * suave(h, .0, 1.5) * gauss(x, 0, 4.6))
+    dz += np.where(acima, 0, morde * arco * (1 - suave(h, .2, 1.0)))
+    perto = gauss(h, 0, 1.25) * gauss(x, 0, 2.4)
+    dx = x * (larg - 1) * perto
+    ca = gauss(np.abs(x), 1.35, .95) * gauss(z, 3.85, 1.2)
+    dz = dz + canto * ca
+    dx = dx + np.sign(x) * puxa * ca
+    df = bico * gauss(h, 0, .7) * gauss(x, 0, 1.3) - morde * .5 * arco * (~acima) * gauss(h, 0, .5)
+    return np.c_[dx, df, dz] * frente[:, None]
+
+
+def olhos2(P, **k):
+    return d_palpebra(P, 1, **k) + d_palpebra(P, -1, **k)
+
+
+FORMAS = {
+    "piscar_E": lambda P: d_palpebra(P, 1, 1),
+    "piscar_D": lambda P: d_palpebra(P, -1, 1),
+    # bocas do portugues brasileiro
+    "A": lambda P: d_boca(P, .16, 1.20, .98),
+    "E": lambda P: d_boca(P, .14, .66, 1.16, puxa=.10),
+    "I": lambda P: d_boca(P, .12, .34, 1.26, puxa=.18, canto=.06),
+    "O": lambda P: d_boca(P, .20, .85, .68, bico=.30),
+    "U": lambda P: d_boca(P, .12, .36, .50, bico=.48),
+    "MBP": lambda P: d_boca(P, -.055, -.05, .96, bico=-.10),
+    "FV": lambda P: d_boca(P, .15, .06, 1.02, morde=.12),
+    "L": lambda P: d_boca(P, .13, .50, 1.03),            # T, D, N, L, S
+    "CH": lambda P: d_boca(P, .20, .36, .72, bico=.36),   # CH, J, X, LH
+    # emocoes da direcao de cena
+    "alegria": lambda P: (d_boca(P, .08, .30, 1.30, canto=.62, puxa=.34) + olhos2(P, fecha=.12, base=.24)
+                          + d_sobrancelha(P, .20, .25)),
+    "tristeza": lambda P: (d_boca(P, canto=-.52, larg=.95) + olhos2(P, fecha=.30)
+                           + d_sobrancelha(P, .62, -.45, .15)),
+    "medo": lambda P: (d_boca(P, .08, .30, 1.10, canto=-.22) + olhos2(P, fecha=0, sobe=.26)
+                       + d_sobrancelha(P, .85, .10, .25)),
+    "arrogancia": lambda P: (d_boca(P, canto=.30, puxa=.12) * (.25 + .75 * suave(P[:, 0], -.4, .8))[:, None]
+                             + olhos2(P, fecha=.30, base=.08) + d_sobrancelha(P, -.18, .42)),
+    "determinacao": lambda P: (d_boca(P, -.04, -.04, 1.04, canto=-.10) + olhos2(P, fecha=.13, base=.12)
+                               + d_sobrancelha(P, -.62, .22, .28)),
+    "surpresa": lambda P: (d_boca(P, .14, .62, .78, bico=.08) + olhos2(P, fecha=0, sobe=.34)
+                           + d_sobrancelha(P, .75, .70)),
+}
+ABRE = {"A": 1, "E": .9, "I": .85, "O": .45, "U": .1, "FV": 1.05, "L": .9, "CH": .7, "surpresa": .4,
+        "medo": .5, "alegria": .6}
+
+
+def dentes_lingua():
+    """Boca por dentro: cavidade, dentes de cima e lingua."""
+    n, m = 25, 21
+    U, V = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, m))
+    z = 3.3 + V.ravel() * 1.5
+    x = U.ravel() * (1.35 + .6 * suave(z, 1.8, 3.2))
+    fundo = .46 + 1.5 * np.clip(1 - U.ravel() ** 2, 0, 1) * np.clip(1 - V.ravel() ** 2, 0, 1)
+    f = np.array([pele(a, b) for a, b in zip(x, np.maximum(z, 1.6))]) - fundo
+    objeto("Boca_Cavidade", mundo(x, f, z), grade(n, m), ["boca"], "Rosto")
+    material("dente", (.86, .85, .82), .3)
+    material("lingua", (.50, .13, .12), .45)
+    U, V = np.meshgrid(np.linspace(-1, 1, 41), np.linspace(0, 1, 7))
+    x = U.ravel() * 1.55
+    f = np.array([pele(a, 3.9) for a in x]) - .62 - .25 * U.ravel() ** 2 + .05 * np.sin(V.ravel() * 3.1)
+    z = 3.93 + V.ravel() * .75 + .03 * np.abs(np.sin(U.ravel() * 12)) * (V.ravel() < .05)
+    objeto("Dentes", mundo(x, f, z), grade(41, 7), ["dente"], "Rosto", solido=.0008)
+    V, F = superficie(lambda P: (np.linalg.norm((P - (0, 6.9, 2.72)) / (1.15, 1.5, .42), axis=1) - 1) * .42
+                      + .08 * gauss(P[:, 0], 0, .16), (-1.5, 5, 2), (1.5, 8.8, 3.5), .11)
+    teto = np.array([pele(a, c) for a, _, c in V]) - .75     # sempre atras dos labios
+    V[:, 1] += np.minimum((teto - V[:, 1])[V[:, 1] > 6.9].min(), 0)
+    objeto("Lingua", mundo(*V.T), F[:, ::-1], ["lingua"], "Rosto")
+
+
+def formas_rosto():
+    pecas = [o for o in COL["Rosto"].objects if o.name.split(".")[0] in (
+        "Cabeca", "Cilios_E", "Cilios_D", "Palpebra_E", "Palpebra_D", "Sobrancelha_E", "Sobrancelha_D")]
+    fala = [o for o in COL["Rosto"].objects if o.name.split(".")[0] in ("Dentes", "Lingua")]
+    olho = [o for o in COL["Rosto"].objects if o.name.startswith(("Olho_Iris", "Olho_Brilho"))]
+
+    def chave(o, nome, P):
+        if not o.data.shape_keys:
+            o.shape_key_add(name="Base", from_mix=False)
+        k = o.shape_key_add(name=nome, from_mix=False)
+        k.data.foreach_set("co", mundo(*P.T).astype(np.float32).ravel())
+        k.value = 0
+        return k
+
+    for o in pecas:
+        P = cm(o)
+        for nome, f in FORMAS.items():
+            D = f(P)
+            mexe = np.nonzero(np.abs(D).max(1) > 1e-4)[0]
+            if not len(mexe):
+                continue
+            Q = P + D
+            for i in mexe:                               # desliza sobre a pele, sem afundar
+                if P[i, 2] > 1.4 and P[i, 1] > 2:
+                    k = suave(P[i, 2], 1.4, 2.4)
+                    k *= 1 - suave(abs(P[i, 0]), 2.8, 3.8) * (1 - suave(P[i, 2], 4.8, 6.2))
+                    lim = np.abs(D[i]).max()
+                    Q[i, 1] += k * np.clip(pele(Q[i, 0], max(Q[i, 2], 1.3)) - pele(P[i, 0], P[i, 2]), -lim, lim)
+            chave(o, nome, Q)
+    for o in fala:
+        P = cm(o)
+        for nome, a in ABRE.items():
+            Q = P.copy()
+            if o.name.startswith("Dentes"):
+                Q[:, 2] -= .30 * a
+            else:
+                Q[:, 2] += {"L": .75, "I": .30, "E": .12, "A": -.12, "O": -.15}.get(nome, 0)
+                Q[:, 1] += {"L": .30, "O": -.3, "U": -.4}.get(nome, 0)
+            chave(o, nome, Q)
+    for o in olho:                                       # iris desliza no globo ocular
+        P = cm(o)
+        forca = 1 if "Iris" in o.name else .8
+        for nome, dx, dz in (("olhar_x", .62, 0), ("olhar_y", 0, .42)):
+            Q = P + (dx * forca, 0, dz * forca)
+            for i in range(len(Q)):
+                Q[i, 1] += pele(Q[i, 0], Q[i, 2]) - pele(P[i, 0], P[i, 2])
+            chave(o, nome, Q).slider_min = -1
+        if "Brilho" in o.name:                           # reflexo some atras da palpebra
+            chave(o, "piscar_E" if P[:, 0].mean() > 0 else "piscar_D", P - (0, .5, 0))
+
+
+# ================================================================== ESQUELETO
+def esqueleto():
+    ad = bpy.data.armatures.new("RAVI_Esqueleto")
+    ar = bpy.data.objects.new("RAVI_Rig", ad)
+    raiz.objects.link(ar)
+    ar.show_in_front, ad.display_type = True, "OCTAHEDRAL"
+    camada = cena.view_layers[0]
+    ctx = dict(scene=cena, view_layer=camada, active_object=ar, object=ar,
+               selected_objects=[ar], selected_editable_objects=[ar])
+    camada.objects.active = ar
+    ar.select_set(True, view_layer=camada)
+    frente, tras = Vector((0, -1, 0)), Vector((0, 1, 0))
+    D = (PULSO - COTOV) / np.linalg.norm(PULSO - COTOV)
+    W = np.array((0, -1, 0)) + D * D[1]
+    W /= np.linalg.norm(W)
+    N = np.cross(W, D)
+    N = N if N[0] > 0 else -N
+    ossos = [   # nome, inicio, fim, pai, eixo Z (o X positivo sempre dobra), deforma
+        ("raiz", (0, .02, 0), (0, -.18, 0), None, (0, 0, 1), 0),
+        ("quadril", (0, .010, .95), (0, .008, 1.03), "raiz", frente, 1),
+        ("coluna1", (0, .008, 1.03), (0, .006, 1.15), "quadril", frente, 1),
+        ("coluna2", (0, .006, 1.15), (0, .008, 1.27), "coluna1", frente, 1),
+        ("peito", (0, .008, 1.27), (0, .022, 1.40), "coluna2", frente, 1),
+        ("pescoco", (0, .022, 1.40), (0, .016, 1.478), "peito", frente, 1),
+        ("cabeca", (0, .016, 1.478), (0, .016, 1.70), "pescoco", frente, 1),
+        ("rosto", (0, -.16, 1.70), (0, -.16, 1.76), "cabeca", frente, 0)]
+    for s, l in ((1, ".L"), (-1, ".R")):
+        e = lambda p: tuple(np.asarray(p, float) * (s, 1, 1))
+        pe, bola, ponta = (.101, .012, .105), (.112, -.105, .030), (.119, -.172, .028)
+        ossos += [
+            ("ombro" + l, e((.025, .006, 1.375)), e(OMBRO), "peito", frente, 1),
+            ("braco" + l, e(OMBRO), e(COTOV), "ombro" + l, frente, 1),
+            ("antebraco" + l, e(COTOV), e(PULSO), "braco" + l, frente, 1),
+            ("mao" + l, e(PULSO), e(PULSO + D * .085), "antebraco" + l, e(-N), 1),
+            ("coxa" + l, e(QUADRIL), e(JOELHO), "quadril", frente, 1),
+            ("canela" + l, e(JOELHO), e(pe), "coxa" + l, tras, 1),
+            ("pe" + l, e(pe), e(bola), "canela" + l, (0, 0, 1), 1),
+            ("ponta_pe" + l, e(bola), e(ponta), "pe" + l, (0, 0, 1), 1),
+            ("pe_ik" + l, e(pe), e(bola), "raiz", (0, 0, 1), 0),
+            ("joelho" + l, e((.096, -.50, .49)), e((.096, -.56, .49)), "raiz", (0, 0, 1), 0),
+            ("mao_ik" + l, e(PULSO), e(PULSO + D * .085), "raiz", e(-N), 0),
+            ("cotovelo" + l, e(COTOV + np.array((.05, .45, 0))), e(COTOV + np.array((.05, .51, 0))), "raiz", (0, 0, 1), 0),
+            ("cinto1" + l, (s * .012, -.120, .985), (s * .026, -.140, .905), "quadril", frente, 1),
+            ("cinto2" + l, (s * .026, -.140, .905), (s * .042, -.146, .815), "cinto1" + l, frente, 1)]
+        for seg, nome in zip(DEDOS, ("indicador", "medio", "anelar", "minimo", "polegar")):
+            z = -N if nome != "polegar" else -(N * .55 + W * .83)
+            for k, (a, b, *_) in enumerate(seg):
+                ossos.append((f"{nome}{k + 1}{l}", e(a), e(b), f"{nome}{k}{l}" if k else "mao" + l, e(z), 1))
+    with bpy.context.temp_override(**ctx):
+        bpy.ops.object.mode_set(mode="EDIT")
+        for nome, a, b, pai, z, deforma in ossos:
+            o = ad.edit_bones.new(nome)
+            o.head, o.tail = Vector(a), Vector(b)
+            o.align_roll(Vector(z))
+            o.use_deform = bool(deforma)
+            if pai:
+                o.parent = ad.edit_bones[pai]
+                o.use_connect = (Vector(a) - ad.edit_bones[pai].tail).length < 1e-5
+        bpy.ops.object.mode_set(mode="OBJECT")
+    grupos = {n: ad.collections.new(n) for n in ("Controles", "Corpo", "Dedos")}
+    ctrl = ("raiz", "quadril", "rosto", "pe_ik", "joelho", "mao_ik", "cotovelo")
+    for b in ad.bones:
+        base = b.name.split(".")[0]
+        g = "Controles" if base in ctrl else "Dedos" if base[:-1] in (
+            "indicador", "medio", "anelar", "minimo", "polegar") else "Corpo"
+        grupos[g].assign(b)
+        b.color.palette = {"Controles": "THEME09", "Corpo": "THEME04", "Dedos": "THEME03"}[g]
+    for pb in ar.pose.bones:
+        pb.rotation_mode = "QUATERNION" if pb.name not in ("rosto",) else "XYZ"
+
+    # controles do rosto e chave FK/IK, no painel N > Item do osso "rosto"
+    r = ar.pose.bones["rosto"]
+    for nome in [*FORMAS, "olhar_x", "olhar_y", "ik_bracos"]:
+        r[nome] = 0.0
+        r.id_properties_ui(nome).update(min=-1 if "olhar" in nome else 0, max=1,
+                                        soft_min=-1 if "olhar" in nome else 0, soft_max=1,
+                                        description=f"Controle: {nome}")
+
+    def liga(alvo, prop, nome):
+        d = alvo.driver_add(prop).driver
+        d.type = "AVERAGE"                               # sem Python: funciona com seguranca ligada
+        v = d.variables.new()
+        v.targets[0].id = ar
+        v.targets[0].data_path = f'pose.bones["rosto"]["{nome}"]'
+
+    for o in COL["Rosto"].objects:
+        if o.type == "MESH" and o.data.shape_keys:
+            for k in o.data.shape_keys.key_blocks[1:]:
+                liga(k, "value", k.name)
+
+    # IK das pernas (sempre) e dos bracos (controle ik_bracos)
+    for l in (".L", ".R"):
+        for osso, alvo, polo, fim in (("canela", "pe_ik", "joelho", "pe"),
+                                      ("antebraco", "mao_ik", "cotovelo", "mao")):
+            c = ar.pose.bones[osso + l].constraints.new("IK")
+            c.name, c.target, c.subtarget, c.chain_count = "IK", ar, alvo + l, 2
+            c.pole_target, c.pole_subtarget = ar, polo + l
+            repouso = {b: ar.data.bones[b + l].matrix_local for b in (osso,)}
+            melhor = None
+            for g in range(-180, 180, 10):               # angulo que mantem a pose original
+                c.pole_angle = math.radians(g)
+                camada.update()
+                m = ar.pose.bones[osso + l].matrix
+                e = sum(abs(m[i][j] - repouso[osso][i][j]) for i in range(3) for j in range(3))
+                melhor = min(melhor or (9e9, 0), (e, g))
+            lo = melhor[1]
+            for g in np.arange(lo - 10, lo + 10, .5):
+                c.pole_angle = math.radians(g)
+                camada.update()
+                m = ar.pose.bones[osso + l].matrix
+                e = sum(abs(m[i][j] - repouso[osso][i][j]) for i in range(3) for j in range(3))
+                melhor = min(melhor, (e, float(g)))
+            c.pole_angle = math.radians(melhor[1])
+            k = ar.pose.bones[fim + l].constraints.new("COPY_ROTATION")
+            k.name, k.target, k.subtarget = "IK_Rotacao", ar, alvo + l
+            if osso == "antebraco":
+                liga(c, "influence", "ik_bracos")
+                liga(k, "influence", "ik_bracos")
+
+    # desenhos dos controles
+    wc = bpy.data.collections.new("RAVI_Formas_Controle")
+    raiz.children.link(wc)
+    a = np.linspace(0, math.tau, 32, endpoint=False)
+    aro = [(math.cos(t), 0, math.sin(t)) for t in a]
+    laco = [(i, (i + 1) % 32) for i in range(32)]
+    chao = [(math.cos(t), math.sin(t), 0) for t in a]
+    for nome, V in (("aro", aro), ("chao", chao)):
+        me = bpy.data.meshes.new(f"WGT_{nome}")
+        me.from_pydata(V, laco, [])
+        w = bpy.data.objects.new(f"WGT_{nome}", me)
+        wc.objects.link(w)
+        w.hide_render = True
+    wc.hide_viewport = wc.hide_render = True
+    aro, chao = (next(o for o in wc.objects if o.name.startswith(f"WGT_{n}")) for n in ("aro", "chao"))
+    for nome, forma, t in (("raiz", chao, 1.9), ("quadril", aro, 2.6), ("rosto", aro, .5), ("cabeca", aro, .62),
+                           ("pe_ik.L", chao, .75), ("pe_ik.R", chao, .75), ("joelho.L", aro, .5), ("joelho.R", aro, .5),
+                           ("mao_ik.L", aro, .8), ("mao_ik.R", aro, .8), ("cotovelo.L", aro, .5), ("cotovelo.R", aro, .5)):
+        pb = ar.pose.bones[nome]
+        pb.custom_shape = forma
+        pb.custom_shape_scale_xyz = (t, t, t)
+    return ar
+
+
+# ================================================================== PESOS (o quanto cada osso puxa a malha)
+def pesos(ar):
+    nomes = [b.name for b in ar.data.bones if b.use_deform]
+    I = {n: i for i, n in enumerate(nomes)}
+    zero = lambda P: np.zeros((len(P), len(nomes)))
+
+    def tronco(P):
+        W, z = zero(P), P[:, 2]
+        cortes = [suave(z, c - .045, c + .045) for c in (1.03, 1.15, 1.27)]
+        W[:, I["quadril"]] = 1 - cortes[0]
+        W[:, I["coluna1"]] = cortes[0] * (1 - cortes[1])
+        W[:, I["coluna2"]] = cortes[1] * (1 - cortes[2])
+        W[:, I["peito"]] = cortes[2]
+        return W
+
+    def pernas(P, k, W):
+        """Divide 'k' entre coxa e canela de cada lado."""
+        W *= (1 - k)[:, None]
+        for s, l in ((1, ".L"), (-1, ".R")):
+            lado = suave(P[:, 0] * s, -.022, .022)
+            j = suave(P[:, 2], .445, .535)
+            W[:, I["coxa" + l]] += k * lado * j
+            W[:, I["canela" + l]] += k * lado * (1 - j)
+        return W
+
+    def jaq(P):
+        W = tronco(P)
+        ax = np.abs(P[:, 0])
+        Q = np.c_[ax, P[:, 1:]]
+        a, b = pchip(TZ, TA, P[:, 2]), pchip(TZ, TB, P[:, 2])
+        dt = (((ax / a) ** 2.35 + (np.abs(P[:, 1] - .008) / b) ** 2.35) ** (1 / 2.35) - 1) * np.minimum(a, b)
+        da = np.minimum(tubo(Q, OMBRO, COTOV, .0585, .0515), tubo(Q, COTOV, PULSO, .0515, .044))
+        eixo = (COTOV - OMBRO) / np.linalg.norm(COTOV - OMBRO)
+        s1 = (Q - OMBRO) @ eixo
+        br = suave(dt - da, -.022, .030) * suave(s1, -.045, .055)
+        br = np.maximum(br, suave(ax, .235, .26))
+        cl = .65 * suave(ax, .035, .11) * suave(P[:, 2], 1.27, 1.36) * (1 - br)
+        s2 = (Q - COTOV) @ (PULSO - COTOV) / np.linalg.norm(PULSO - COTOV)
+        ant = suave((s1 - np.linalg.norm(COTOV - OMBRO) + s2) / 2, -.038, .038)
+        W *= (1 - br - cl)[:, None]
+        for s, l in ((1, ".L"), (-1, ".R")):
+            m = P[:, 0] * s > 0
+            W[m, I["ombro" + l]] += cl[m]
+            W[m, I["braco" + l]] += (br * (1 - ant))[m]
+            W[m, I["antebraco" + l]] += (br * ant)[m]
+        saia = .62 * suave(.985 - P[:, 2], 0, .115) * (ax < .22)
+        cen = suave(P[:, 0], -.07, .07)
+        W *= (1 - saia)[:, None]
+        W[:, I["coxa.L"]] += saia * cen
+        W[:, I["coxa.R"]] += saia * (1 - cen)
+        return W
+
+    def mao(P, s, l):
+        W = zero(P)
+        Q = P * (s, 1, 1)
+        D = (PULSO - COTOV) / np.linalg.norm(PULSO - COTOV)
+        d = (Q - PULSO) @ D
+        dist, quem = [], []
+        for seg, nome in zip(DEDOS, ("indicador", "medio", "anelar", "minimo", "polegar")):
+            for k, (a, b, ra, rb) in enumerate(seg):
+                dist.append(tubo(Q, a, b, ra, rb))
+                quem.append(I[f"{nome}{k + 1}{l}"])
+            if nome != "polegar":                        # metacarpo pertence a palma
+                dist.append(tubo(Q, PULSO, seg[0][0], .016, .0095))
+                quem.append(I["mao" + l])
+        dist.append(tubo(Q, PULSO, PULSO + D * .06, .024, .024))
+        quem.append(I["mao" + l])
+        dist = np.array(dist).T
+        w = np.exp(-(dist - dist.min(1, keepdims=True)) / .0022)
+        for c, i in enumerate(quem):
+            W[:, i] = np.maximum(W[:, i], w[:, c])
+        W /= W.sum(1, keepdims=True)
+        k = suave(d, -.028, .012)
+        W *= k[:, None]
+        W[:, I["antebraco" + l]] += 1 - k
+        return W
+
+    def bota(P, l):
+        W = zero(P)
+        p = suave(P[:, 2], .088, .138)
+        t = suave(-P[:, 1], .088, .122) * (1 - p)
+        W[:, I["canela" + l]], W[:, I["ponta_pe" + l]] = p, t
+        W[:, I["pe" + l]] = 1 - p - t
+        return W
+
+    def alisa(o, W, n):
+        e = np.zeros(len(o.data.edges) * 2, np.int32)
+        o.data.edges.foreach_get("vertices", e)
+        e = e.reshape(-1, 2)
+        g = np.bincount(e.ravel(), minlength=len(W)).clip(1)[:, None]
+        for _ in range(n):
+            S = np.zeros_like(W)
+            for c in np.nonzero(W.any(0))[0]:
+                S[:, c] = (np.bincount(e[:, 0], W[e[:, 1], c], len(W)) + np.bincount(e[:, 1], W[e[:, 0], c], len(W)))
+            W = .4 * W + .6 * S / g
+        return W
+
+    def grava(o, W):
+        ordem = np.sort(W, 1)[:, -4][:, None]            # no maximo 4 ossos por ponto
+        W = np.where((W >= ordem) & (W > .004), W, 0)
+        W /= W.sum(1, keepdims=True)
+        for c in np.nonzero(W.any(0))[0]:
+            g = o.vertex_groups.new(name=nomes[c])
+            q = np.round(W[:, c] * 200).astype(int)
+            for v in np.unique(q[q > 0]):
+                g.add(np.nonzero(q == v)[0].tolist(), v / 200, "REPLACE")
+        m = o.modifiers.new("Esqueleto", "ARMATURE")
+        m.object, m.use_deform_preserve_volume = ar, True
+        o.modifiers.move(len(o.modifiers) - 1, 0)
+
+    def pontos(o):
+        v = np.zeros(len(o.data.vertices) * 3)
+        o.data.vertices.foreach_get("co", v)
+        return v.reshape(-1, 3)
+
+    fonte = {}
+
+    def copia(o, de):
+        """Pecas presas na roupa usam os pesos do tecido logo abaixo."""
+        P0, W0, kd = fonte[de]
+        W = np.zeros((len(o.data.vertices), len(nomes)))
+        for i, p in enumerate(pontos(o)):
+            for _, j, d in kd.find_n(Vector(p), 4):
+                W[i] += W0[j] / (d + 1e-4)
+        return W / W.sum(1, keepdims=True)
+
+    def guarda(nome, P, W):
+        kd = KDTree(len(P))
+        for i, p in enumerate(P):
+            kd.insert(Vector(p), i)
+        kd.balance()
+        fonte[nome] = (P, W, kd)
+
+    todos = {o.name.split(".")[0]: o for o in raiz.all_objects if o.type == "MESH" and not o.name.startswith("WGT")}
+    prim = ["Jaqueta", "Calca", "Bota_E", "Bota_D", "Mao_E", "Mao_D"]
+    for nome in prim + [n for n in todos if n not in prim]:
+        o = todos[nome]
+        P = pontos(o)
+        lado = nome[-1] if nome.endswith(("_E", "_D")) else ""
+        s, l = (1, ".L") if lado == "E" else (-1, ".R")
+        if nome == "Jaqueta":
+            W = alisa(o, jaq(P), 14)
+        elif nome == "Calca":
+            W = alisa(o, pernas(P, 1 - suave(P[:, 2], .82, .93), tronco(np.minimum(P, (9, 9, .95)))), 10)
+        elif nome.startswith("Mao"):
+            W = alisa(o, mao(P, s, l), 4)
+        elif nome in ("Bota_E", "Bota_D") or nome.startswith("Bota_Sola"):
+            W = bota(P, l)
+        elif nome.startswith("Bota"):
+            W = copia(o, f"Bota_{lado}")
+        elif nome.startswith("Unhas"):
+            W = copia(o, f"Mao_{lado}")
+        elif nome == "Calca_Costuras":
+            W = copia(o, "Calca")
+        elif nome.startswith(("Jaqueta_", "Emblema")):
+            W = copia(o, "Jaqueta")
+        elif nome == "Cinto":
+            W = zero(P)
+            W[:, I["quadril"]] = 1
+        elif nome == "Cinto_Pontas":
+            W = zero(P)
+            k = suave(P[:, 2], .88, .93)
+            m = np.arange(len(P)) < len(P) // 2
+            for q, x in ((m, ".L"), (~m, ".R")):
+                W[q, I["cinto1" + x]], W[q, I["cinto2" + x]] = k[q], 1 - k[q]
+        elif nome.startswith("Gola"):
+            W = zero(P)
+            W[:, I["peito"]], W[:, I["pescoco"]] = .78, .22
+        elif nome == "Pescoco":
+            W, z = zero(P), P[:, 2]
+            a, b = suave(z, 1.385, 1.425), suave(z, 1.455, 1.495)
+            W[:, I["peito"]], W[:, I["pescoco"]], W[:, I["cabeca"]] = 1 - a, a * (1 - b), a * b
+        else:                                            # cabeca, rosto e cabelo
+            W = zero(P)
+            W[:, I["cabeca"]] = 1
+        if nome in prim:
+            guarda(nome, P, W)
+        grava(o, W)
+        o.parent = ar
+    ar.parent = RAIZ
+
+
+# ================================================================== TESTE DE MOVIMENTO (quadros 10 a 150)
+def teste(ar):
+    pb, camada = ar.pose.bones, cena.view_layers[0]
+    r = pb["rosto"]
+
+    def grava(q, ossos):
+        for n in ossos:
+            pb[n].keyframe_insert("rotation_quaternion", frame=q)
+            if n in ("quadril", "pe_ik.L", "pe_ik.R"):
+                pb[n].keyframe_insert("location", frame=q)
+
+    def aponta(nome, d, z=None):
+        """Aponta o osso numa direcao do mundo (z = para onde a dobra olha)."""
+        camada.update()
+        o = pb[nome]
+        y = Vector(d).normalized()
+        zz = Vector(z) if z else o.matrix.to_3x3().col[2]
+        x = y.cross(zz).normalized()
+        zz = x.cross(y)
+        m = Matrix((x, y, zz)).transposed().to_4x4()
+        m.translation = o.matrix.translation
+        o.matrix = m
+        camada.update()
+
+    def dobra(nome, a, eixo="X"):
+        pb[nome].rotation_quaternion = Quaternion({"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}[eixo], a)
+
+    corpo = ["quadril", "coluna1", "coluna2", "peito", "pescoco", "cabeca", "pe_ik.L", "pe_ik.R"] + [
+        n + l for l in (".L", ".R") for n in ("ombro", "braco", "antebraco", "mao")] + [
+        f"{d}{k}{l}" for l in (".L", ".R") for k in (1, 2, 3) for d in ("indicador", "medio", "anelar", "minimo", "polegar")]
+
+    def limpa():
+        for n in corpo:
+            pb[n].rotation_quaternion = (1, 0, 0, 0)
+            pb[n].location = (0, 0, 0)
+
+    def punho(l, f=1):
+        for d in ("indicador", "medio", "anelar", "minimo"):
+            for k, a in ((1, 1.25), (2, 1.55), (3, .95)):
+                dobra(f"{d}{k}{l}", a * f)
+        for k, a in ((1, .35), (2, .60), (3, .65)):
+            dobra(f"polegar{k}{l}", a * f)
+
+    def base(gx, baixa, avanca):
+        pb["quadril"].location = (0, -baixa, avanca)     # Y do osso = altura
+        pb["quadril"].rotation_quaternion = Quaternion((0, 1, 0), gx)
+        for l, dy, dx in ((".L", -.17, .02), (".R", .16, -.05)):
+            camada.update()
+            m = pb["pe_ik" + l].matrix.copy()
+            m.translation += Vector((dx, dy, 0))
+            pb["pe_ik" + l].matrix = m
+
+    grava(10, corpo)
+    limpa()                                              # guarda
+    base(-.30, .055, 0)
+    for n, a in (("coluna1", .06), ("coluna2", .06), ("peito", .05)):
+        dobra(n, a)
+    dobra("cabeca", .26, "Y")
+    aponta("braco.L", (.25, -.62, -.74), (0, -.75, .65))
+    aponta("antebraco.L", (-.18, -.62, .76), (-.3, .5, .8))
+    aponta("mao.L", (-.16, -.60, .78), (-.95, .2, -.1))
+    aponta("braco.R", (-.32, -.12, -.94), (.1, -1, 0))
+    aponta("antebraco.R", (.38, -.62, .68), (.2, .5, .8))
+    aponta("mao.R", (.36, -.62, .70), (.9, .3, -.1))
+    punho(".L"), punho(".R")
+    grava(34, corpo)
+    pb["quadril"].location.y -= .008                     # respira na guarda
+    dobra("peito", .10)
+    grava(48, corpo)
+    limpa()                                              # soco direto
+    base(.42, .075, .05)
+    for n, a in (("coluna1", .16), ("coluna2", .16), ("peito", .12)):
+        dobra(n, a, "Y")
+    dobra("cabeca", -.62, "Y")
+    aponta("braco.R", (.10, -.98, -.06), (.3, 0, 1))
+    aponta("antebraco.R", (.08, -.99, .02), (.3, 0, 1))
+    aponta("mao.R", (.08, -.99, .02), (0, 0, -1))
+    aponta("braco.L", (.38, .12, -.92), (-.1, -1, 0))
+    aponta("antebraco.L", (-.30, -.70, .64), (-.2, .5, .8))
+    aponta("mao.L", (-.30, -.70, .64), (-.95, .2, -.1))
+    punho(".L"), punho(".R")
+    grava(56, corpo)
+    grava(63, corpo)
+    limpa()                                              # volta, relaxado
+    for s, l in ((1, ".L"), (-1, ".R")):
+        aponta("braco" + l, (.20 * s, .02, -.98), (0, -1, 0))
+        aponta("antebraco" + l, (.10 * s, -.24, -.96), (0, -1, 0))
+        punho(l, .22)
+    grava(86, corpo)
+    dobra("peito", .035)
+    dobra("cabeca", .05)
+    grava(112, corpo)
+    dobra("peito", 0)
+    dobra("cabeca", -.03)
+    grava(150, corpo)
+
+    def rosto(nome, pares):
+        for q, v in pares:
+            r[nome] = float(v)
+            r.keyframe_insert(f'["{nome}"]', frame=q)
+
+    rosto("determinacao", [(10, 0), (30, 1), (66, 1), (84, 0)])
+    for l in "ED":
+        rosto(f"piscar_{l}", [(10, 0), (14, 0), (16, 1), (19, 0), (78, 0), (80, 1), (83, 0), (127, 0), (129, 1), (132, 0)])
+    # "Ninguem nunca me ve." (frase so de teste, nao e do roteiro)
+    falas = {"L": [(92, 0), (94, .8), (96, 0), (101, 0), (103, .5), (105, 0), (106, 0), (108, .8), (110, 0)],
+             "I": [(94, 0), (96, 1), (98, 0)],
+             "E": [(98, 0), (101, 1), (104, 0), (118, 0), (120, .8), (122, 0), (124, 0), (127, 1), (132, .7), (136, 0)],
+             "U": [(108, 0), (110, 1), (112, 0)],
+             "A": [(112, 0), (115, .85), (117, 0)],
+             "MBP": [(116, 0), (118, 1), (120, 0)],
+             "FV": [(122, 0), (124, 1), (126, 0)]}
+    for n, k in falas.items():
+        rosto(n, k)
+    rosto("tristeza", [(84, 0), (94, .75), (134, .85), (144, .3)])
+    rosto("olhar_y", [(84, 0), (92, -.5), (116, -.6), (124, .1), (150, 0)])
+    rosto("olhar_x", [(10, 0), (24, 0), (84, 0), (92, .45), (116, .5), (124, 0), (150, 0)])
+    ar.animation_data.action.name = "Teste_Ravi"
+    cam = {o.name.split(".")[0]: o for o in COL["Estudio"].objects if o.type == "CAMERA"}
+    cena.timeline_markers.new("TESTE_CORPO", frame=10).camera = cam["CAM_3_TresQuartos"]
+    cena.timeline_markers.new("TESTE_FALA", frame=88).camera = cam["CAM_5_Rosto"]
+    cena.frame_end = 150
 
 # ================================================================== MONTAGEM
 cabeca()
@@ -1252,9 +1865,15 @@ cinto(_arv)
 calca()
 botas()
 estudio()
+dentes_lingua()
+formas_rosto()
+rig = esqueleto()
+pesos(rig)
+if TESTE:
+    teste(rig)
 cena.frame_set(1)
 _tri = sum(len(p.vertices) - 2 for o in raiz.all_objects if o.type == "MESH" for p in o.data.polygons)
-print(f"[OK] RAVIO pronto: {len(raiz.all_objects)} objetos, {_tri} triangulos")
+print(f"[OK] RAVI pronto: {len(raiz.all_objects)} objetos, {_tri} triangulos")
 if SALVAR_BLEND:
     try:
         bpy.ops.wm.save_as_mainfile(filepath=ARQUIVO, copy=True, compress=True)
