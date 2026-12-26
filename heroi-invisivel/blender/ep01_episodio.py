@@ -69,7 +69,7 @@ cr, cg = (trecho(s, "def cabelo():", "# ========================================
 
 def aluno_fonte(nome, s, meu, outro, marca):
     s = s.replace(meu, outro).replace(marca, nome).replace("PERSONAGEM_" + nome, nome + "_Personagem")
-    s = s.replace("QUALIDADE = 1.0 ", "QUALIDADE = 2.2 ").replace("TESTE = True ", "TESTE = False ")
+    s = s.replace("QUALIDADE = 1.0 ", "QUALIDADE = 1.4 ").replace("TESTE = True ", "TESTE = False ")
     s = s.replace("SALVAR_BLEND = True ", "SALVAR_BLEND = False ").replace("\nirmaos()\n", "\n")
     s = s.replace('limpar("IRMAOS")\n', "")
     g = {"__name__": nome}
@@ -593,7 +593,7 @@ def luz(nome, tipo, loc, alvo, cor, tam, col="GARAGEM", **k):
 
 
 for nome, tipo, loc, alvo, cor, tam, en, k in (
-        ("Luz_Luminaria", "SPOT", (0, 3.1, 2.30), (0, 3.1, 0), (1, .74, .44), .12, 190, dict(spot_size=2.45, spot_blend=.7)),
+        ("Luz_Luminaria", "SPOT", (0, 3.1, 2.30), (0, 3.1, 0), (1, .74, .44), .045, 170, dict(spot_size=2.45, spot_blend=.7)),
         ("Luz_Rebate", "AREA", (0, 3.1, .10), (0, 3.1, 3), (1, .70, .46), 2.4, 20, {}),
         ("Luz_Close", "AREA", (0, 1.7, 1.9), (0, 3.1, 1.5), (1, .78, .55), 1.3, 13, {}),
         ("Luz_Porta", "AREA", (0, .35, .75), (0, -4, .1), (1, .70, .40), 1.6, 80, {})):
@@ -884,11 +884,11 @@ camera("S10", [(a, G + Vector((-6.2, -12.5, 3.0))), (a + 48, G + Vector((-3.4, -
 # 11: Gabriel sussurra
 a, b = P["S11"]
 camera("S11", [(a, RL + Vector((.42, -.78, 1.62))), (b, RL + Vector((.22, -.62, 1.62)))],
-       [(a, GL + Vector((.08, 0, 1.60))), (b, GL + Vector((.10, 0, 1.60)))], [(a, 44), (b, 48)], 2.8)
+       [(a, GL + Vector((.08, 0, 1.50))), (b, GL + Vector((.10, 0, 1.51)))], [(a, 44), (b, 48)], 2.8)
 # 12: Ravi responde
 a, b = P["S12"]
 camera("S12", [(a, GL + Vector((-.30, -.72, 1.62))), (b, GL + Vector((-.06, -.60, 1.58)))],
-       [(a, RL + Vector((-.04, 0, 1.50))), (b, RL + Vector((-.04, 0, 1.51)))], [(a, 44), (b, 50)], 2.8)
+       [(a, RL + Vector((-.04, 0, 1.40))), (b, RL + Vector((-.04, 0, 1.41)))], [(a, 44), (b, 50)], 2.8)
 # 13: orbita dos dois irmaos, a luz se apaga
 a, b = P["S13"]
 camera("S13", orbita("S13", CENTRO_G, [(a, 2.15, -42, 1.45), (a + 60, 2.5, 12, 1.35), (b, 2.75, 58, 1.75)]),
