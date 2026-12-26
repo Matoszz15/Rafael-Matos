@@ -586,7 +586,7 @@ g.caixa((0, D / 2, H + .05), (2 * W + .4, D + .4, .1), "madeira")
 for y in (1.2, 3.1, 5.0):
     g.caixa((0, y, H - .10), (2 * W, .14, .20), "madeira")
 for i in range(7):                                       # porta de enrolar, aberta pela metade
-    g.caixa((0, .06, 1.10 + .21 * i), (3.4, .05, .214), "porta")
+    g.caixa((0, .05 + .025 * (i % 2), 1.10 + .21 * i), (3.4, .05, .214), "porta")
 g.caixa((-2.1, D - .38, .86), (1.9, .62, .07), "bancada")   # bancada, ferramentas
 for x in (-2.95, -1.25):
     for y in (D - .62, D - .14):

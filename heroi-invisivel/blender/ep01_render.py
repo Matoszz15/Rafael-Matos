@@ -13,12 +13,33 @@ import time
 
 import bpy
 
+# legendas: (inicio s, fim s, quem fala, texto do roteiro); tempos medidos no audio
+LEGENDAS = [
+    (0.00, 1.10, "N", "Naquela escola,"), (1.12, 2.95, "N", "ninguém perguntava\no seu nome."),
+    (3.25, 5.10, "N", "Perguntavam\na sua posição."),
+    (5.55, 6.62, "N", "Quem estava no topo"), (6.64, 7.70, "N", "vestia ouro."),
+    (7.92, 8.86, "N", "Quem estava\nembaixo..."), (8.88, 10.25, "N", "nem era visto."),
+    (10.50, 12.40, "N", "No topo,\nestava Gabriel."), (12.66, 13.76, "N", "O mais forte."),
+    (13.94, 14.92, "N", "O mais rápido."), (15.06, 16.45, "N", "O que nunca errava."),
+    (16.54, 17.30, "G", "Próximo!"),
+    (17.44, 18.85, "N", "Antes de cada luta,"), (18.90, 20.80, "N", "ele procurava alguém\nna multidão."),
+    (21.08, 23.00, "N", "Todos achavam\nque era arrogância."),
+    (23.24, 24.30, "N", "E, no último lugar..."), (24.60, 25.65, "N", "estava Ravi."), (25.90, 26.95, "N", "O irmão mais novo."),
+    (27.16, 27.96, "R", "Eu..."), (27.98, 29.15, "R", "eu não consigo."),
+    (29.45, 30.45, "N", "Ravi travou."), (30.66, 32.42, "N", "E a escola\ninteira riu."),
+    (32.54, 33.82, "N", "Mas, naquela noite,"), (33.84, 36.19, "N", "uma luz se acendeu\nna garagem."),
+    (36.20, 37.25, "G", "Alguém te viu?"), (37.38, 38.80, "R", "Ninguém nunca\nme vê."),
+    (38.90, 39.70, "N", "E ali,"), (39.72, 40.64, "N", "os dois irmãos"), (40.66, 42.40, "N", "guardavam\num segredo."),
+]
+CORES = {"N": (1, 1, 1, 1), "G": (1, .80, .30, 1), "R": (.55, .85, 1, 1)}   # narrador, Gabriel, Ravi
+
 ap = argparse.ArgumentParser()
 ap.add_argument("--modo", choices=("previa", "final"), default="previa")
 ap.add_argument("--minutos", type=float, default=9)
 ap.add_argument("--quadros", default="")
 ap.add_argument("--fim", type=int, default=0)
 ap.add_argument("--video", action="store_true")
+ap.add_argument("--sem-legendas", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
 t0 = time.time()
 aqui = os.path.dirname(bpy.data.filepath)
@@ -40,12 +61,30 @@ if a.video:
     im = st.new_image("Quadros", arq(1), 2, 1)
     for q in range(2, fim + 1):
         im.elements.append(f"{q:04}.png")
-    im.frame_final_duration = fim
+    if bpy.app.version < (5, 0, 0) or im.frame_final_duration != fim:
+        im.frame_final_duration = fim
     if som:
         st.new_sound("Audio", som[0], 1, 1)
     r = v.render
     r.resolution_x, r.resolution_y, r.resolution_percentage = 1080 * pct // 100, 1920 * pct // 100, 100
     r.fps, v.frame_start, v.frame_end = c.render.fps, 1, fim
+    alt = r.resolution_y
+    pasta_f = bpy.utils.system_resource("DATAFILES", path="fonts") or ""
+    fontes = [f for f in sorted(glob.glob(os.path.join(pasta_f, "Inter*"))) if f.lower().endswith((".ttf", ".otf", ".woff2"))]
+    fonte = bpy.data.fonts.load(fontes[0]) if fontes else None
+    for n, (t0_, t1_, quem, txt) in enumerate([] if a.sem_legendas else LEGENDAS):
+        q0, q1 = round(1 + t0_ * r.fps), min(round(1 + t1_ * r.fps), fim + 1)
+        if q1 <= q0:
+            continue
+        k = dict(length=q1 - q0) if bpy.app.version >= (5, 0, 0) else dict(frame_end=q1)
+        t = st.new_effect(f"Legenda_{n:02}", "TEXT", 3, q0, **k)
+        t.text, t.font_size, t.use_bold, t.color = txt, alt * .043, True, CORES[quem]
+        if fonte:
+            t.font = fonte
+        t.location, t.wrap_width, t.alignment_x = (.5, .29), 0, "CENTER"   # acima dos botoes dos aplicativos
+        t.anchor_x, t.anchor_y = "CENTER", "CENTER"
+        t.use_outline, t.outline_color, t.outline_width = True, (.02, .02, .03, 1), .10
+        t.use_shadow, t.shadow_color, t.shadow_offset, t.shadow_blur = True, (0, 0, 0, .7), .05, .06
     v.view_settings.view_transform = "Standard"          # os quadros ja tem a cor final
     r.use_sequencer = True
     if hasattr(r.image_settings, "media_type"):
