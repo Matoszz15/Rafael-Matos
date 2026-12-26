@@ -29,3 +29,19 @@ Padrão obrigatório de todas as cenas, definido pelo autor. Estilo: **anime 3D 
 - [ ] A cena respeita a continuidade da história?
 
 Se algum item falhar, corrigir antes de considerar a cena finalizada.
+
+## Abertura padrão de todos os episódios (a partir do ep. 2)
+
+Ordem fixa: **flashback → transição → gancho inicial → história**. O flashback relembra; o gancho apresenta algo novo. Um não substitui o outro.
+
+1. **Flashback (10 s)**
+   - De 4 a 6 momentos do episódio anterior: revelação, diálogo importante, impacto ou tensão.
+   - Usa imagens e falas originais, sem mudar o sentido.
+   - Não revela nem sugere respostas que ainda são segredo.
+   - Cortes cinematográficos, trilha e transições que criem expectativa. Termina na fala que puxa o novo episódio.
+2. **Transição (2 a 4 s)**
+   - Tela escura, som inesperado, frase misteriosa do narrador ou mudança brusca de ambiente.
+3. **Gancho inicial (dentro dos primeiros 30 s da história nova, de preferência logo no começo)**
+   - Um acontecimento inédito, inesperado e de forte impacto, que abra uma pergunta.
+
+Conferir antes da render: o flashback tem 10 s? As falas são as originais? Algum segredo vazou? O gancho é novo?
