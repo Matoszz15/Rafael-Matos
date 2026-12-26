@@ -387,15 +387,15 @@ def lateral(estica, tomba, giro, braco, abaixa=.07, alto=.10):
         z = Vector((0, 0, 1))
         # apoio: pe plantado no lugar da guarda, so gira sobre a sola; quadril por cima dele
         pl = a.pb["pe_ik.L"].bone.matrix_local.translation + Vector((.03, -.17, 0))
-        a.poe("pe_ik.L", pl, Matrix.Rotation(giro * 1.15, 3, "Z"))
+        a.poe("pe_ik.L", pl, Matrix.Rotation(giro * 1.55, 3, "Z"))
         q = a.pb["quadril"]
-        a.poe("quadril", q.bone.matrix_local.translation, Matrix.Rotation(tomba * .55, 3, fr) @ Matrix.Rotation(giro, 3, "Z"))
+        a.poe("quadril", q.bone.matrix_local.translation, Matrix.Rotation(-tomba * .72, 3, fr) @ Matrix.Rotation(giro, 3, "Z"))
         hl = a.pb["coxa.L"].matrix.translation.copy()
         m = q.matrix.copy()
         m.translation += Vector((pl.x - hl.x, pl.y - hl.y, 0)) - d * .015 - z * (hl.z - a.pb["coxa.L"].bone.matrix_local.translation.z + abaixa)
         q.matrix = m
         a.vl.update()
-        a.poe("joelho.L", pl + Matrix.Rotation(giro * 1.05, 3, "Z") @ Vector((0, -1.0, .5)))
+        a.poe("joelho.L", pl + Matrix.Rotation(giro * 1.55, 3, "Z") @ Vector((0, -1.0, .5)))
         # perna do golpe
         h = a.pb["coxa.R"].matrix.translation.copy()
         cx, cn = a.pb["coxa.R"].bone.length, a.pb["canela.R"].bone.length
@@ -409,23 +409,23 @@ def lateral(estica, tomba, giro, braco, abaixa=.07, alto=.10):
         a.poe("pe_ik.R", pe, sola)
         a.poe("joelho.R", h + d * .35 + fr * 1.1 + z * (.55 - .25 * estica))
         # tronco cai para o lado oposto e torce um pouco a favor do golpe
-        for n, k in (("coluna1", .16), ("coluna2", .16), ("peito", .13)):
-            a.gira_mundo(n, fr, tomba * k)
-            a.gira_mundo(n, z, -.07 * estica)
+        for n, k in (("coluna1", .13), ("coluna2", .13), ("peito", .12)):   # positivo cairia para o lado do golpe
+            a.gira_mundo(n, fr, -tomba * k)
+            a.gira_mundo(n, z, -.04 * estica)
         # cabeca se mantem mais em pe e encara o alvo
         for n, k in (("pescoco", .35), ("cabeca", .55)):
-            a.gira_mundo(n, fr, -tomba * k)
-            a.gira_mundo(n, z, -.95 * k)
+            a.gira_mundo(n, fr, tomba * k * .8)
+            a.gira_mundo(n, z, -.80 * k)
         # braco direito acompanha a perna; esquerdo protege o peito
-        ac = (d * .55 + fr * .45 - z * .65).lerp(d + z * .16 + fr * .10, braco)
-        an = (d * .35 + fr * .55 + z * .75).lerp(d + z * .22 + fr * .16, braco)
+        ac = (d * .55 + fr * .45 - z * .65).lerp(d + z * .02 + fr * .10, braco)
+        an = (d * .35 + fr * .55 + z * .75).lerp(d + z * .12 + fr * .14, braco)
         a.gira("ombro.R", -.12 * braco, "Z")
         a.aponta("braco.R", ac, z)
         a.aponta("antebraco.R", an, z)
         a.aponta("mao.R", an, z)
-        a.aponta("braco.L", -d * .42 + fr * .30 - z * .80, fr)
-        a.aponta("antebraco.L", d * .62 + fr * .62 + z * .50, z)
-        a.aponta("mao.L", d * .62 + fr * .60 + z * .52, z)
+        a.aponta("braco.L", -d * .38 + fr * .30 - z * .84, fr)
+        a.aponta("antebraco.L", d * .66 + fr * .50 + z * .62, z)
+        a.aponta("mao.L", d * .66 + fr * .48 + z * .64, z)
         a.dedos(".L"), a.dedos(".R")
     return f
 
@@ -549,7 +549,7 @@ for a in (gab, ravi, alA, alB):
     a.pose("guarda", guarda)
     a.pose("direto", direto)
     a.pose("jab", jab)
-for n, f in dict(recolhe=lateral(0, .30, .62, .15), chute=lateral(1, .72, .80, 1, .125, .20), chute2=lateral(.97, .66, .80, .93, .135, .17),
+for n, f in dict(recolhe=lateral(0, .30, .62, .15), chute=lateral(1, .56, .80, 1, .12, .20), chute2=lateral(.97, .52, .80, .93, .13, .17),
                  volta=lateral(.05, .28, .55, .25), imponente=imponente, chama=chama, cochicho=cochicho, olha_e=procura(.75),
                  olha_d=procura(-.85), olha_f=procura(0)).items():
     gab.pose(n, f)
@@ -586,7 +586,7 @@ g.caixa((0, D / 2, H + .05), (2 * W + .4, D + .4, .1), "madeira")
 for y in (1.2, 3.1, 5.0):
     g.caixa((0, y, H - .10), (2 * W, .14, .20), "madeira")
 for i in range(7):                                       # porta de enrolar, aberta pela metade
-    g.caixa((0, .06, 1.10 + .21 * i), (3.4, .05, .195), "porta")
+    g.caixa((0, .06, 1.10 + .21 * i), (3.4, .05, .214), "porta")
 g.caixa((-2.1, D - .38, .86), (1.9, .62, .07), "bancada")   # bancada, ferramentas
 for x in (-2.95, -1.25):
     for y in (D - .62, D - .14):
@@ -740,6 +740,7 @@ gab.plano((a, b), [(a, "imponente"), (q1 - 14, "imponente"), (q1 - 4, "guarda"),
                    (q3 + 7, "chute"), (q3 + 15, "chute2"), (q3 + 20, "volta"), (q3 + 27, "guarda"), (b, "guarda_fina")], C, FRENTE)
 gab.emocao((a, q1), arrogancia=.45)
 gab.emocao((q1 + 2, b), determinacao=1)
+gab.rosto("olhar_x", [(q3 + 1, 0), (q3 + 7, -.45), (q3 + 17, -.45), (q3 + 24, 0)])
 # plano 3: "Proximo!"
 a, b = P["S03"]
 gab.plano((a, b), [(a, "guarda_fina", "chama", .5), (a + 7, "chama"), (b, "chama", "olha_f", .15)], C, FRENTE)
@@ -827,7 +828,7 @@ ravi.plano((a, b), [(a, "ajusta0"), (a + 28, "ajusta0"), (a + 50, "ajusta1"), (a
 gab.emocao((a, b), determinacao=.7)
 ravi.emocao((a, b), determinacao=.45)
 ravi.rosto("alegria", [(a + 78, 0), (a + 96, .4), (b, .4)])
-gab.pisca([256, 300, 382, 409, 432, 461, 520, 547, 730, 860, 886, 915, 950, 992, 1030])
+gab.pisca([256, 300, 353, 409, 432, 461, 520, 547, 730, 860, 886, 915, 950, 992, 1030])
 ravi.pisca([480, 566, 596, 622, 652, 676, 699, 716, 750, 846, 880, 899, 928, 944, 985, 1018])
 for x, k in ((gab, 1), (ravi, 1), (alA, 1.6), (alB, 1.6)):
     x.vivo(k)
@@ -901,8 +902,8 @@ CAB_G, CAB_R = 1.70, 1.585
 # 2: orbita baixa em volta do Gabriel lutando
 a, b = P["S02"]
 camera("S02", orbita("S02", C, [(a, 5.2, -72, .75), (a + 60, 3.6, -30, .9), (a + 95, 3.4, 8, 1.10), (a + 126, 3.75, 42, 1.18), (b, 3.7, 58, 1.40)]),
-       [(a, C + Vector((0, 0, 1.15))), (a + 95, C + Vector((-.05, -.10, 1.05))), (a + 126, C + Vector((-.28, -.36, 1.02))),
-        (a + 134, C + Vector((-.28, -.36, 1.02))), (b, C + Vector((0, -.12, 1.08)))], [(a, 30), (b, 34)], 4,
+       [(a, C + Vector((0, 0, 1.15))), (a + 95, C + Vector((-.05, -.10, 1.05))), (a + 126, C + Vector((-.27, -.34, .95))),
+        (a + 134, C + Vector((-.27, -.34, .95))), (b, C + Vector((0, -.12, 1.08)))], [(a, 30), (b, 34)], 4,
        [(a, C + Vector((0, 0, 1.15))), (b, C + Vector((0, 0, 1.15)))])
 # 3: close em "Proximo!"
 a, b = P["S03"]
