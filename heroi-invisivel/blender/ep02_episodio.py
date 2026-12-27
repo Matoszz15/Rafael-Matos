@@ -449,8 +449,9 @@ def alerta(giro, sobe=0.0):
         a.braco(".L", (.26, -.10, -.95), (.0, -.62, -.78))
         a.dedos(".L", .55)
         if sobe:
-            alcanca(a, ".R", (-.24, -.24, 1.42 + .42 * sobe), (-.9, .1, -.4), (0, -.25, .96), (.2, -.95, -.2))
-            a.dedos(".R", .35)
+            a.gira("ombro.R", -.12, "Z")                  # punho fechado no cordao, que passa na vertical
+            alcanca(a, ".R", (-.19, -.37, 1.80 - .045 * (1 - sobe)), (-.75, .1, -.65), (0, -.99, .12), (.99, 0, .05))
+            a.dedos(".R", .98)
         else:
             a.braco(".R", (.26, -.10, -.95), (.0, -.62, -.78))
             a.dedos(".R", .55)
@@ -459,7 +460,7 @@ def alerta(giro, sobe=0.0):
 
 for n, f in dict(passo0=passo(0), passo1=passo(1), passo2=passo(2), passo3=passo(3), cima=olha_cima, espia=procura(-.75),
                  solto=punho(0, .0, -.55), aperta=punho(1, .10, -.50), abaixa=punho(1, .34, -.10), alerta=alerta(0), alerta_g=alerta(.25),
-                 fio=alerta(.1, 1), diz=cochicho).items():
+                 fio=alerta(.1, 1), puxa=alerta(.1, .01), diz=cochicho).items():
     gab.pose(n, f)
 for n, f in dict(abraca=abraca(), abraca_olha=abraca(.10, .02), abraca_some=abraca(.20, .36, .15), desequilibra=desequilibra, pede0=pede(0), pede1=pede(1),
                  fechado=fechado(), fechado_vira=fechado(.55, .10), alerta=alerta(0), fechado_susto=fechado(.10, -.04), le=le_bilhete).items():
@@ -767,8 +768,8 @@ GB = CG + V((-.40, -.55, 0))
 gab.plano((a, b), [(a, "diz"), (b, "diz")], GB, RB)
 gab.emocao((a, b), medo=.5)
 a, b = P["S18"]
-GF = CG + V((.21, .25, 0))
-gab.plano((a, b), [(a, "alerta"), (a + 8, "alerta"), (a + 20, "fio"), (APAGA2 - 3, "fio"), (APAGA2, "fio", "alerta", .12), (b, "fio")], GF, GF + V((.12, -3, 0)))
+GF = CG + V((.142, .456, 0))
+gab.plano((a, b), [(a, "alerta"), (a + 8, "alerta"), (a + 20, "fio"), (APAGA2 - 3, "fio"), (APAGA2, "puxa"), (b, "puxa")], GF, GF + V((.12, -3, 0)))
 gab.emocao((a, b), determinacao=.55, medo=.45)
 falas(gab, 60.9 - 34.18, [(34.20, 34.60, [("A", .8), ("MBP", 1), ("A", .8), ("U", .4), ("A", .6)]), (34.60, 34.72, [("A", .5)]), (34.72, 34.92, [("L", .6), ("U", .8), ("L", .4)])])
 ravi.plano((a, FIM), [(a, "alerta"), (FIM, "alerta")], GF + V((.62, .10, 0)), RB + V((0, -3, 0)))
@@ -1006,10 +1007,22 @@ for nome, m_, plano_, en in (("Luz_Insercao_Caderno", ML @ Matrix.Translation((.
     o.matrix_world = m_
     visivel([o], P[plano_])
 corda = Malha()
-corda.cone((0, 0, -.31), .0035, .0035, .62, "borr", 8)
-corda.esfera((0, 0, -.63), (.011, .011, .016), "borr")
+corda.cone((0, 0, -.35), .0035, .0035, .70, "borr", 8)
+corda.esfera((0, 0, -.71), (.011, .011, .016), "borr")
 add("Cordao_Luz", corda.dados("Cordao_Luz"), "GARAGEM", CG + V((0, 0, 2.42)))
 visivel([bpy.data.objects["Cordao_Luz"]], (NOITE, FIM))
+z0 = CG + V((0, 0, 2.42))
+chaves(bpy.data.objects["Cordao_Luz"], "location", [(APAGA2 - 3, tuple(z0)), (APAGA2, tuple(z0 - V((0, 0, .045))))])
+# braco acima da cabeca: o modo que preserva volume estufa a manga; nesses planos usa o modo linear
+for nome_, trs in (("GABRIEL", [("S18", "S18B")]), ("CAIO", [("S8", "S11")])):
+    for o in ELENCO[nome_].all_objects:
+        for m_ in o.modifiers:
+            if m_.type == "ARMATURE":
+                for p0, p1 in trs:
+                    for q, v in ((1, True), (P[p0][0], False), (P[p1][1] + 1, True)):
+                        m_.use_deform_preserve_volume = v
+                        m_.keyframe_insert("use_deform_preserve_volume", frame=q)
+                constante(o)
 
 # ================================================================== RENDER E ARQUIVO
 r = cena.render
