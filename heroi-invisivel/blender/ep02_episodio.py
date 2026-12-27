@@ -103,6 +103,7 @@ for q, r_ in ((1, (math.radians(52), 0, math.radians(38))), (TARDE, (math.radian
 constante(sol)
 dia = [o for n in ("CENARIO", "PAINEL", "AMBIENTE") for o in COL[n].objects]
 visivel(dia, (1, NOITE - 1))
+visivel([o for o in COL["AMBIENTE"].objects if o.name.startswith("Folha")], (P["H1"][0], P["H2"][1]))   # de perto parecem placas
 visivel(list(COL["ALUNOS"].objects), (TARDE, TARDE))     # treino ao longe nao aparece neste episodio
 visivel(list(COL["GARAGEM"].objects), (NOITE, FIM))
 
