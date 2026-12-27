@@ -146,6 +146,7 @@ def trilha(destino):
     x = t(.05)
     poe(fx, g.normal(size=len(x)) * np.exp(-x * 160), 62.0, .22)      # estalo do interruptor
     poe(fx, impacto(1.4, 60, 25), 62.03, .34)
+    fx *= .62                                            # os efeitos ficam abaixo da voz
     y = voz + fx
     y *= min(1, .89 / np.abs(y).max())
     pcm = (np.repeat(y[:, None], 2, 1) * 32767).astype("<i2")
