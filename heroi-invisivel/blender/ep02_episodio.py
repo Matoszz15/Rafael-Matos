@@ -973,6 +973,15 @@ a, b = P["S18B"]
 cam("S18B", (a, G + V((.55, 1.9, .34)), G + V((.14, 0, .12)), 34), (b, G + V((.34, 1.25, .20)), G + V((.16, 0, .08)), 38), fstop=5.6)
 cena.camera = bpy.data.objects["CAM_H1"]
 
+soltas = [o for o in COL["AMBIENTE"].objects if o.name.startswith("Folha")]
+perto = set()
+for q in range(P["H1"][0], P["H2"][1] + 1, 2):           # nenhuma folha passa colada na lente
+    cena.frame_set(q)
+    pc = bpy.data.objects["CAM_H1" if q <= P["H1"][1] else "CAM_H2"].matrix_world.translation
+    perto |= {o for o in soltas if (o.matrix_world.translation - pc).length < 3}
+for o in perto:
+    bpy.data.objects.remove(o, do_unlink=True)
+
 # luz de cinema por plano: principal quente + contorno frio
 LUZES = dict(H1=(GP, 0, .5), H3=(CX2, -48, .7), H4=(GP, 40, .65), H5=(RH, None, .6), S6=(K, -20, .6), S8=(KR2, -60, .6), S9=(KC, 40, .65), S10=(GP, None, .7), S12=(CS, None, .8),
              S13=(RN, 10, .38), S14=(GN, 0, .38), S15=(RN, 10, .38), S16=(None, 0, 0), S17=(RB, 0, .38), S17B=(None, 0, 0), S18=(GF, 0, .38), S18B=(None, 0, 0))
