@@ -37,7 +37,7 @@ for q in range(a, b + 1, int(arg[1])):
     c.frame_set(q)
     dg = bpy.context.evaluated_depsgraph_get()
     plano = [m for m in marcas if m.frame <= q][-1].name
-    maos, alvos = {}, {}
+    maos, alvos, cascas = {}, {}, []
     for ator, col in ELENCO.items():
         rig = next(o for o in bpy.data.collections[col].all_objects if o.type == "ARMATURE")
         if abs(rig.matrix_world.translation.y - 400) < 50:
@@ -50,6 +50,7 @@ for q in range(a, b + 1, int(arg[1])):
                 v = malha(o)[0]                          # sem o pulso, que fica mesmo dentro da manga
                 m = np.array((rig.matrix_world @ rig.evaluated_get(dg).pose.bones["mao.L" if n.endswith("_e") else "mao.R"].matrix).inverted())
                 maos.setdefault(ator, []).append(v[(v @ m[:3, :3].T + m[:3, 3])[:, 1] > .035])
+                cascas.append((ator, malha(o)))
             elif any(k in n for k in ("jaqueta", "calca", "calça", "cabeca", "rosto")) and not any(k in n for k in ("bot", "costura", "detalhe", "friso")):
                 alvos[f"{ator}:{o.name}"] = malha(o)
     for o in c.objects:
@@ -58,6 +59,14 @@ for q in range(a, b + 1, int(arg[1])):
     for al, (v, f) in alvos.items():
         t = BVHTree.FromPolygons(v.tolist(), f)
         lo, hi = v.min(0) - .02, v.max(0) + .02
+        if al.startswith("OBJ:"):                        # objeto fino: conta as faces da mao que cortam o objeto
+            for ator, (vm, fm) in cascas:
+                if (vm.max(0) < lo).any() or (vm.min(0) > hi).any():
+                    continue
+                n = len({i for i, _ in BVHTree.FromPolygons(vm.tolist(), fm).overlap(t)})
+                if n and n > pior.get((plano, ator, al + " (corte)"), (0, 0))[1]:
+                    pior[(plano, ator, al + " (corte)")] = (n / 1e6, n, q)
+            continue
         for ator, ms in maos.items():
             p = np.concatenate(ms)
             p = p[((p > lo) & (p < hi)).all(1)]
@@ -74,5 +83,5 @@ for q in range(a, b + 1, int(arg[1])):
                 if fundo > pior.get(k, (0,))[0]:
                     pior[k] = (fundo, n, q)
 for (pl, at, al), (fu, n, q) in sorted(pior.items(), key=lambda x: -x[1][0]):
-    print(f"[ATRAVESSA] {pl:5} mao de {at:8} em {al:34} {fu * 1000:5.1f} mm, {n:4} vertices, quadro {q}")
+    print(f"[ATRAVESSA] {pl:5} mao de {at:8} em {al:34} {fu * 1000:5.1f} mm, {n:4} pontos, quadro {q}")
 print("[OK] verificados", len(range(a, b + 1, int(arg[1]))), "quadros;", len(pior), "contatos")

@@ -317,8 +317,8 @@ def abraca(sobe=.10, baixa=.18, giro=0.0):
         a.coluna(.13)
         a.cabeca(baixa, giro)
         a.gira("ombro.L", sobe, "Z"), a.gira("ombro.R", -sobe, "Z")
-        alcanca(a, ".L", (.075, -.258, 1.125), (.8, .2, -.6), (-.80, -.05, .55), (-.05, .98, .1))
-        alcanca(a, ".R", (-.075, -.277, .945), (-.8, .2, -.6), (.98, -.05, .10), (.05, .98, .1))
+        alcanca(a, ".L", (.075, -.267, 1.125), (.8, .2, -.6), (-.80, -.05, .55), (-.05, .98, .1))
+        alcanca(a, ".R", (-.075, -.286, .945), (-.8, .2, -.6), (.98, -.05, .10), (.05, .98, .1))
         a.dedos(".L", .38), a.dedos(".R", .38)
     return f
 
@@ -353,7 +353,8 @@ def trofeu(k=1.0, giro=0.0):
         a.coluna(-.07, giro * .3)
         a.cabeca(.05, giro * .7, .09)
         alcanca(a, ".R", (-.30, -.22, 1.50 + .30 * k), (-.9, .1, -.4), (.05, -.05, 1), (.10, -.98, 0))
-        a.dedos(".R", .30)
+        for dd in ("indicador", "medio", "anelar", "minimo"):   # dedos retos, atras da capa
+            a.gira(f"{dd}2.R", -.16), a.gira(f"{dd}3.R", -.22)
         a.braco(".L", (.62, .30, -.74), (-.62, -.52, -.60), ((-.70, -.60, -.35), (.3, -.5, .8)), (.2, -1, 0))
         a.dedos(".L", .8)
     return f
@@ -457,7 +458,7 @@ def alerta(giro, sobe=0.0):
 
 
 for n, f in dict(passo0=passo(0), passo1=passo(1), passo2=passo(2), passo3=passo(3), cima=olha_cima, espia=procura(-.75),
-                 solto=punho(0, .0, -.55), aperta=punho(1, .10, -.50), abaixa=punho(1, .42, -.10), alerta=alerta(0), alerta_g=alerta(.25),
+                 solto=punho(0, .0, -.55), aperta=punho(1, .10, -.50), abaixa=punho(1, .34, -.10), alerta=alerta(0), alerta_g=alerta(.25),
                  fio=alerta(.1, 1), diz=cochicho).items():
     gab.pose(n, f)
 for n, f in dict(abraca=abraca(), abraca_olha=abraca(.10, .02), abraca_some=abraca(.20, .36, .15), desequilibra=desequilibra, pede0=pede(0), pede1=pede(1),
@@ -661,7 +662,7 @@ ravi.rosto("olhar_y", [(a, .35), (b - 10, .35), (b, -.3), (b + 1, 0)])
 falas(ravi, 29.7 - 11.30, [(11.30, 11.44, [("MBP", 1), ("I", .5)]), (11.44, 12.14, [("L", .5), ("E", .7), ("L", .5), ("O", .8), ("FV", .9), ("I", .5)]),
                            (12.52, 12.70, [("MBP", 1), ("U", .6)]), (12.70, 13.06, [("FV", .9), ("A", .8), ("FV", .8), ("O", .6)])])
 a, b = P["S9"][0], P["S9B"][1]
-ravi.plano((a, b), [(a, "pede0"), (b - 12, "pede0", "retraido", .7), (b, "retraido")], KR2, KC)
+ravi.plano((a, b), [(a, "pede0"), (a + 30, "pede0", "pede1", .35), (b, "pede0")], KR2, KC)
 ravi.emocao((a, b), tristeza=.9)
 ravi.plano((P["S10"][0], NOITE - 1), [(P["S10"][0], "retraido")], KR2, KC)
 # ---- Caio
@@ -680,7 +681,7 @@ caio.rosto("olhar_x", [(a, 0), (a + 19, 0), (a + 24, .8), (b, .8), (b + 1, 0)])
 a, b = P["S6"]
 C0 = KC + V((-1.62, 0, 0))
 ch = a + 34                                              # chega em Ravi
-caio.plano((a, b), anda(caio, a, ch - 5, 6.5, 1) + [(ch, "cruzado"), (EMP - 13, "cruzado"), (EMP - 5, "prepara"), (EMP, "empurra"), (EMP + 6, "empurra"), (b, "relax")], C0, KR)
+caio.plano((a, b), anda(caio, a, ch - 5, 6.5, 1) + [(ch, "cruzado"), (EMP - 15, "cruzado"), (EMP - 10, "relax", "prepara", .45), (EMP - 5, "prepara"), (EMP, "empurra"), (EMP + 6, "empurra"), (b, "relax")], C0, KR)
 move(caio, a, ch, C0, KC)
 caio.emocao((a, b), deboche=.85)
 falas(caio, 24.6 - 8.30, [(8.34, 8.46, [("I", .6)]), (8.46, 8.80, [("FV", .8), ("O", .7), ("L", .5), ("E", .8)]), (8.96, 9.18, [("U", .8), ("L", .5), ("I", .6), ("MBP", .9)]),
@@ -773,7 +774,7 @@ falas(gab, 60.9 - 34.18, [(34.20, 34.60, [("A", .8), ("MBP", 1), ("A", .8), ("U"
 ravi.plano((a, FIM), [(a, "alerta"), (FIM, "alerta")], GF + V((.62, .10, 0)), RB + V((0, -3, 0)))
 ravi.emocao((a, FIM), medo=.9)
 gab.plano((P["S18B"][0], FIM), [(P["S18B"][0], "alerta")], GF, GF + V((.12, -3, 0)))
-gab.pisca([330, 470, 492, 519, 556, 862, 900, 1160, 1206, 1246, 1420])
+gab.pisca([330, 470, 492, 519, 556, 862, 1160, 1206, 1246, 1420])
 ravi.pisca([575, 610, 640, 712, 738, 770, 1150, 1178, 1200, 1259, 1400])
 caio.pisca([470, 500, 604, 640, 725, 790, 1121])
 for x, k in ((gab, 1), (ravi, 1), (caio, 1), (alA, 1.6), (alB, 1.6)):
@@ -837,7 +838,7 @@ visivel(o2, (EMP + 2, b))
 # 3: erguido pelo Caio
 n3, o3 = caderno("CADERNO_3")
 q = P["S8"][0] + 14
-prende(n3, caio, "mao.R", q, base_mundo(raiz_de(caio, q), V((-1, 0, 0)), V((0, 0, 1)), V((0, 1, 0)), V((-.225, -.268, 1.985))))
+prende(n3, caio, "mao.R", q, base_mundo(raiz_de(caio, q), V((-1, 0, 0)), V((0, 0, 1)), V((0, 1, 0)), V((-.225, -.275, 1.985))))
 visivel(o3, (P["S8"][0], P["S11"][1]))
 # 4: lido pelo Caio
 n4, o4 = caderno("CADERNO_4")
@@ -864,21 +865,27 @@ yb, zb = V((0, -.45, .893)).normalized(), V((0, .893, .45)).normalized()
 prende(b2, ravi, "peito", q, base_mundo(raiz_de(ravi, q), V((-1, 0, 0)), yb, zb, BILHETE_POS))
 visivel(ob2, (P["S17"][0], P["S17B"][1]))
 
-# vulto na janela da torre
-VJ = V((-28, 23.94, .2 + .8 + 5 * .52 + (5 + 8 * .2 * .55)))
+# vulto na janela da torre: silhueta contra a luz, sem mostrar quem e
+VJ = V((-26.48, 24.90, 9.48))                            # janela do segundo andar da torre noroeste
+M["janela_vulto"] = mat("JanelaVulto", (.6, .35, .12), .4, emissao=2.2, brilho=(1, .58, .22))
+M["silhueta"] = mat("Silhueta", (.004, .004, .006), 1)
 s = Malha()
-s.cone((0, 0, -.45), .46, .24, 1.10, "vulto" if "vulto" in M else "borr", 20)
-s.esfera((0, 0, .30), (.125, .13, .165), "borr")
-s.cone((0, 0, .12), .10, .08, .14, "borr", 14)
-s.caixa((0, 0, .03), (.50, .20, .10), "borr")
-vulto = add("Vulto", s.dados("Vulto"), "CENARIO", VJ + V((0, -.02, -.10)))
-M["janela_vulto"] = mat("JanelaVulto", (.6, .35, .12), .4, emissao=2.6, brilho=(1, .62, .26))
-s = Malha()
-s.caixa((0, 0, 0), (1.06, .06, 2.0), "janela_vulto")
-jan = add("JanelaVulto", s.dados("JanelaVulto"), "CENARIO", VJ + V((0, .06, 0)))
+s.caixa((0, 0, 0), (1.277, .02, 2.1), "janela_vulto")
+for x in (-.64, .64):
+    s.caixa((x, -.05, 0), (.07, .10, 2.17), "madeira")
+for z in (-1.05, 1.05):
+    s.caixa((0, -.05, z), (1.35, .10, .07), "madeira")
+jan = add("JanelaVulto", s.dados("JanelaVulto"), "CENARIO", VJ + V((0, -.03, 0)))
+meio = [(.0, .535), (.055, .525), (.092, .49), (.108, .43), (.106, .36), (.088, .30), (.062, .262), (.060, .215), (.10, .19), (.19, .155), (.245, .11),
+        (.268, .03), (.280, -.15), (.292, -.40), (.300, -.70), (.300, -1.0)]
+pts = [(x, 0, z) for x, z in meio] + [(-x * .97, 0, z) for x, z in reversed(meio[1:])]
+me = bpy.data.meshes.new("Vulto")
+me.from_pydata(pts, [], [list(range(len(pts)))])
+me.materials.append(M["silhueta"])
+vulto = add("Vulto", me, "CENARIO", VJ + V((0, -.05, 0)))
 visivel([vulto, jan], (P["S10"][0], P["S11"][1]))
 a, b = P["S11"]
-chaves(vulto, "location", [(a, tuple(VJ + V((-.04, -.02, -.10)))), (b, tuple(VJ + V((.05, -.02, -.10))))])
+chaves(vulto, "location", [(a, tuple(VJ + V((-.10, -.05, 0)))), (b, tuple(VJ + V((.02, -.05, 0))))])
 # alguem do lado de fora da porta: so os pes, contra a luz da rua
 s = Malha()
 for x in (-.13, .13):
@@ -917,18 +924,19 @@ cam("S6", (a, K + V((-.55, -3.5, 1.40)), K + V((-.40, 0, 1.10)), 32), (a + 40, K
 a, b = P["S7"]
 cam("S7", (a, F0 + V((-.25, -.85, .50)), F0 + V((0, 0, .20)), 34), (a + 12, F0 + V((-.18, -.60, .52)), F0 + V((0, 0, .02)), 36), (b, F0 + V((-.05, -.42, .56)), F0 + V((0, 0, .0)), 38), fstop=5.6)
 a, b = P["S8"]
-cam("S8", (a, KC + V((-.45, -.75, 1.80)), KR2 + V((-.15, 0, 1.42)), 32), (b, KC + V((-.25, -.72, 1.72)), KR2 + V((-.08, 0, 1.38)), 38), fstop=3.6)
+cam("S8", (a, KC + V((.10, -1.45, 1.50)), KR2 + V((-.30, 0, 1.28)), 32), (b, KC + V((.20, -1.22, 1.50)), KR2 + V((-.24, 0, 1.32)), 34), fstop=3.6)
 a, b = P["S9"]
 cam("S9", (a, KR2 + V((.10, -.85, 1.25)), KC + V((.02, -.05, 1.66)), 30), (b, KR2 + V((-.10, -.80, 1.28)), KC + V((.0, -.05, 1.68)), 33), fstop=3.6)
 a, b = P["S9B"]
-cam("S9B", (a, K + V((.2, -1.9, 1.7)), K + V((.3, 1.2, 1.15)), 27), (b, K + V((1.3, -1.7, 2.2)), K + V((.25, .8, 1.0)), 25), fstop=8)
+cam("S9B", (a, K + V((.2, -1.9, 1.7)), K + V((.15, 1.2, 1.15)), 25), (b, K + V((1.2, -2.0, 2.3)), K + V((.12, .8, 1.0)), 25), fstop=8)
 a, b = P["S10"]
 u = (rumo_k - GP).normalized()
 lat = V((-u.y, u.x, 0))
-cam("S10", (a, GP + u * 2.3 + lat * .5 + V((0, 0, 1.05)), GP + V((0, 0, 1.05)), 34), (a + 26, GP + u * 1.15 + lat * .55 + V((0, 0, .95)), GP + lat * .16 + V((0, 0, .90)), 38),
-    (t2 - 2, GP + u * 1.45 + lat * .10 + V((0, 0, 1.50)), GP + V((0, 0, 1.50)), 40), (b, GP + u * 1.20 - lat * .25 + V((0, 0, 1.46)), GP + V((0, 0, 1.53)), 44), fstop=3.6)
+MG = GP + lat * .31 + u * .06 + V((0, 0, .86))           # mao esquerda: o punho que fecha
+cam("S10", (a, MG + u * 1.05 + lat * .12 + V((0, 0, .16)), MG + V((0, 0, .06)), 44), (a + 34, MG + u * .80 + lat * .06 + V((0, 0, .12)), MG, 46),
+    (t2 - 3, GP + u * 1.45 + lat * .10 + V((0, 0, 1.50)), GP + V((0, 0, 1.52)), 40), (b, GP + u * .92 - lat * .16 + V((0, 0, 1.42)), GP + u * .04 + V((0, 0, 1.52)), 46), fstop=4)
 a, b = P["S11"]
-cam("S11", (a, V((-19, 5, 4.2)), VJ + V((0, 0, .2)), 60), (b, V((-20.5, 9, 5.4)), VJ + V((0, 0, .05)), 88), fstop=8)
+cam("S11", (a, V((-20, 6, 4.6)), VJ + V((0, 0, .3)), 62), (b, V((-21.8, 10, 5.8)), VJ + V((0, 0, .12)), 96), fstop=8)
 a, b = P["S12"]
 f = (CO - CS).normalized()
 lt = V((-f.y, f.x, 0))
